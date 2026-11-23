@@ -29,9 +29,6 @@ source(multiplier_bootstrap_script_path_rotmix_comets)
 source(comets_utils_script_path_rotmix_comets)
 source(resolve_rotmix_comets_path("scripts", "path_helpers.R"))
 
-make_beta_mixture2_spec <- get("make_beta_mixture2_spec", mode = "function")
-make_uniform_beta_mixture_spec <- get("make_uniform_beta_mixture_spec", mode = "function")
-make_logitnormal_mixture2_spec <- get("make_logitnormal_mixture2_spec", mode = "function")
 multiplier_bootstrap_gof <- get("multiplier_bootstrap_gof", mode = "function")
 
 timestamp_tag_rotmix_comets <- function() {
