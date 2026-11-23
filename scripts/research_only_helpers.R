@@ -1041,6 +1041,7 @@ small_circle_compare_profile_methods <- function(mu,
 
   do.call(rbind, comparison_rows)
 }
+.rotational_gauss_hermite_cache <- new.env(parent = emptyenv())
 rotational_gauss_hermite <- function(n) {
   n <- as.integer(n)
   if (length(n) != 1L || !is.finite(n) || n < 1L) {
@@ -1048,14 +1049,15 @@ rotational_gauss_hermite <- function(n) {
   }
 
   key <- as.character(n)
-  if (exists(key, envir = rotational_gauss_hermite_cache, inherits = FALSE)) {
-    return(get(key, envir = rotational_gauss_hermite_cache, inherits = FALSE))
+  if (exists(key, envir = .rotational_gauss_hermite_cache, inherits = FALSE)) {
+    return(get(key, envir = .rotational_gauss_hermite_cache, inherits = FALSE))
   }
 
-  off_diag <- sqrt(seq_len(n - 1L) / 2)
+  i <- seq_len(n - 1L)
+  off_diag <- sqrt(i / 2)
   jacobi <- matrix(0, nrow = n, ncol = n)
-  jacobi[cbind(seq_len(n - 1L), 2:n)] <- off_diag
-  jacobi[cbind(2:n, seq_len(n - 1L))] <- off_diag
+  jacobi[cbind(i, i + 1L)] <- off_diag
+  jacobi[cbind(i + 1L, i)] <- off_diag
   eig <- eigen(jacobi, symmetric = TRUE)
   order_idx <- order(eig$values)
 
@@ -1063,7 +1065,7 @@ rotational_gauss_hermite <- function(n) {
     nodes = eig$values[order_idx],
     weights = sqrt(pi) * (eig$vectors[1L, order_idx]^2)
   )
-  assign(key, out, envir = rotational_gauss_hermite_cache)
+  assign(key, out, envir = .rotational_gauss_hermite_cache)
   out
 }
 simulate_limit_gaussian <- function(cov_matrix, M = 10000, seed = NULL, tol = 1e-10) {
