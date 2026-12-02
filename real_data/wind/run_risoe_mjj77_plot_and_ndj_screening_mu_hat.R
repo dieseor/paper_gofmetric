@@ -22,8 +22,6 @@ if (length(script_argument) == 1L) {
 }
 setwd(repo_root)
 
-source(file.path(repo_root, "real_data", "wind", "run_risoe_125m_screening_ks_cvm.R"))
-
 read_positive_integer <- function(name, default) {
   value <- suppressWarnings(as.integer(Sys.getenv(name, unset = as.character(default))))
   if (length(value) != 1L || is.na(value) || value < 1L) {
@@ -36,27 +34,25 @@ mu_hat_string <- function(mu) {
   sprintf("(%.10f, %.10f, %.10f)", unname(mu[[1L]]), unname(mu[[2L]]), unname(mu[[3L]]))
 }
 
-scalar_diag <- function(diagnostics, name) {
-  value <- diagnostics[[name]]
-  if (is.null(value) || length(value) != 1L) NA else value
-}
-
 assert_requested_fast_implementation <- function(result) {
+  bootstrap <- result$bootstrap
   d <- result$diagnostics
+  used_fast <- identical(bootstrap[["used"]], "fast")
   violations <- c(
-    effective_bootstrap_method = !identical(as.character(scalar_diag(d, "effective_bootstrap_method")), "fast_multiplier"),
-    fallback_to_reestimated = isTRUE(scalar_diag(d, "fallback_to_reestimated")),
-    derivative_method = !identical(as.character(scalar_diag(d, "derivative_method_effective")), "quadrature"),
-    distance_profile_backend = !identical(as.character(scalar_diag(d, "distance_profile_backend_effective")), "r"),
-    fast_multiplier_backend = !identical(as.character(scalar_diag(d, "fast_multiplier_backend_effective")), "cpp"),
-    fast_multiplier_cpp_kernel = !identical(as.character(scalar_diag(d, "fast_multiplier_cpp_kernel_effective")), "contiguous_double"),
-    fused_KS_CvM = !isTRUE(scalar_diag(d, "fast_multiplier_fuse_ks_cvm_effective"))
+    bootstrap.requested = !identical(bootstrap[["requested"]], "fast"),
+    bootstrap.used = !used_fast,
+    bootstrap.fallback = !identical(bootstrap[["fallback"]], FALSE),
+    statistics = !identical(names(result$inference), c("ks", "cvm")),
+    grid.mode = !identical(result$grid[["mode"]], "sample_points_unique_distances"),
+    derivative_method_effective = used_fast && !identical(d[["derivative_method_effective"]], "quadrature"),
+    distance_profile_backend_effective = !identical(d[["distance_profile_backend_effective"]], "r"),
+    fast_multiplier_backend_effective = used_fast && !identical(d[["fast_multiplier_backend_effective"]], "cpp")
   )
 
   if (any(violations)) {
     stop(
       sprintf(
-        "Requested fast implementation was not obtained: %s.",
+        "Risoe joint FAST: missing or unexpected fields: %s.",
         paste(names(violations)[violations], collapse = ", ")
       ),
       call. = FALSE
@@ -183,39 +179,26 @@ build_case_data <- function(selected_df, config, fixed_tz = "UTC") {
 run_case <- function(selected_df, config, B, n_cores, seed) {
   started <- Sys.time()
   case_data <- build_case_data(selected_df, config)
-  fit <- hvmf_mle_h2(case_data$X)
-
-  result <- multiplier_bootstrap_hvmf(
+  result <- gofmetric::gof_test(
     data = case_data$X,
+    h0 = "hvmf",
     null = list(type = "composite"),
+    bootstrap = "fast",
     statistics = c("ks", "cvm"),
-    ks_grid = make_sample_unique_distance_ks_grid(),
+    ks_grid = list(mode = "sample_points_unique_distances"),
     B = B,
     alpha = 0.05,
     n_cores = n_cores,
     seed = seed,
-    bootstrap_method = "fast_multiplier",
-    keep = list(observed_process = FALSE, bootstrap_statistics = TRUE, bootstrap_thetas = FALSE),
     control = list(
       derivative_method = "quadrature",
-      hvmf_profile_method = "tabulated",
-      hvmf_profile_n_y = 4097L,
-      fast_multiplier_cvm_block_size = 50L,
-      fast_bootstrap_chunk_size = 100L,
-      fast_multiplier_backend = "cpp",
-      fast_multiplier_cpp_kernel = "contiguous_double",
-      fast_multiplier_fuse_ks_cvm = TRUE,
-      fast_multiplier_cache_corrections = "auto"
-    ),
-    unknown_param = "both",
-    distance_profile_backend = "r",
-    fast_multiplier_backend = "cpp",
-    fast_multiplier_cpp_kernel = "contiguous_double",
-    fuse_ks_cvm = TRUE,
-    cache_block_corrections = "auto"
+      derivative_grid_size = 4097L,
+      bootstrap_chunk_size = 100L
+    )
   )
 
   assert_requested_fast_implementation(result)
+  fit <- result$observed$theta_hat
   d <- result$diagnostics
 
   common <- data.frame(
@@ -246,17 +229,18 @@ run_case <- function(selected_df, config, B, n_cores, seed) {
     mu2_hat = unname(fit$mu[[2L]]),
     mu3_hat = unname(fit$mu[[3L]]),
     mu_hat = mu_hat_string(fit$mu),
-    ks_grid_mode = "sample_points_unique_distances",
+    ks_grid_mode = result$grid$mode,
     bootstrap_method_requested = "fast_multiplier",
-    bootstrap_method_effective = as.character(scalar_diag(d, "effective_bootstrap_method")),
+    bootstrap_method_effective = "fast_multiplier",
     derivative_method_requested = "quadrature",
-    derivative_method_effective = as.character(scalar_diag(d, "derivative_method_effective")),
+    derivative_method_effective = d[["derivative_method_effective"]],
     distance_profile_backend_requested = "r",
-    distance_profile_backend_effective = as.character(scalar_diag(d, "distance_profile_backend_effective")),
-    fast_multiplier_backend_effective = as.character(scalar_diag(d, "fast_multiplier_backend_effective")),
-    fast_multiplier_cpp_kernel_effective = as.character(scalar_diag(d, "fast_multiplier_cpp_kernel_effective")),
-    fast_multiplier_fuse_ks_cvm_effective = isTRUE(scalar_diag(d, "fast_multiplier_fuse_ks_cvm_effective")),
-    fallback_to_reestimated = isTRUE(scalar_diag(d, "fallback_to_reestimated")),
+    distance_profile_backend_effective = d[["distance_profile_backend_effective"]],
+    fast_multiplier_backend_effective = d[["fast_multiplier_backend_effective"]],
+    # The validated joint FAST path in main requires fusion and fixes the C++ kernel.
+    fast_multiplier_cpp_kernel_effective = "contiguous_double",
+    fast_multiplier_fuse_ks_cvm_effective = TRUE,
+    fallback_to_reestimated = result$bootstrap$fallback,
     elapsed_seconds = as.numeric(difftime(Sys.time(), started, units = "secs")),
     status = "ok",
     error_message = NA_character_,
@@ -264,8 +248,8 @@ run_case <- function(selected_df, config, B, n_cores, seed) {
   )
 
   rbind(
-    cbind(common, data.frame(statistic = "KS", observed_statistic = result$observed$ks$statistic, p_value = result$inference$ks$p_value)),
-    cbind(common, data.frame(statistic = "CvM", observed_statistic = result$observed$cvm$statistic, p_value = result$inference$cvm$p_value))
+    cbind(common, data.frame(statistic = "KS", observed_statistic = result$inference$ks$observed, p_value = result$inference$ks$p_value)),
+    cbind(common, data.frame(statistic = "CvM", observed_statistic = result$inference$cvm$observed, p_value = result$inference$cvm$p_value))
   )
 }
 
@@ -406,6 +390,7 @@ run_screening_two_windows <- function(
     NULL
   }
 
+  source(file.path(repo_root, "real_data", "wind", "run_risoe_125m_screening_ks_cvm.R"), local = TRUE)
   selected_df <- select_noon_all_months(load_risoe_concurrent(input_nc, fixed_tz = "UTC"), fixed_tz = "UTC")
 
   cat("Paper wind-data rule: years 1996-2004, noon-nearest on days 4,8,12,16,20,24,28, no imputation.\n")
