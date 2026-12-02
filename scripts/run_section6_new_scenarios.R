@@ -442,21 +442,42 @@ section6_control <- function(derivative_mc_size, derivative_seed, cvm_block_size
     fast_multiplier_fuse_ks_cvm = TRUE,
     fast_multiplier_cache_corrections = "auto",
     fast_multiplier_stream_chunk_size = 100L,
-    vmf_profile_method = "tabulated",
-    vmf_profile_n_u = 4097L,
-    hvmf_profile_method = "tabulated",
-    hvmf_profile_n_y = 4097L,
     # EN DUDA (2026-07-26): generic MVN/LG dispatcher control.
     mvnormal_quadform_method = "auto"
   )
 }
 
-run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed,
-                                   derivative_mc_size, cvm_block_size,
+run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed = NULL,
+                                   derivative_mc_size = 10000L, cvm_block_size = 50L,
                                    derivative_method = "score_mc",
                                    bootstrap_method = "fast_multiplier",
                                    n_cores = 1L) {
   family <- as.character(design_row$family)
+  if (family %in% c("vmf", "vmf_fixed_kappa", "hvmf")) {
+    bootstrap <- if (identical(bootstrap_method, "fast_multiplier")) "fast" else bootstrap_method
+    args <- list(
+      data = x, h0 = family, null = list(type = "composite"), bootstrap = bootstrap,
+      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+      B = as.integer(B), alpha = 0.05, n_cores = as.integer(n_cores), seed = as.integer(seed),
+      keep = list(bootstrap_statistics = FALSE)
+    )
+    if (family != "hvmf") args$distance_type <- "geodesic"
+    if (family == "vmf_fixed_kappa") args$kappa <- design_row$kappa
+    if (bootstrap == "fast") {
+      derivative_method <- tolower(as.character(derivative_method))
+      control <- list(bootstrap_chunk_size = 100L)
+      if (family != "vmf_fixed_kappa") control$derivative_method <- derivative_method
+      if (derivative_method == "quadrature") {
+        control$derivative_grid_size <- 4097L
+      } else {
+        control$derivative_mc_size <- as.integer(derivative_mc_size)
+        control$derivative_mc_seed <- derivative_seed
+      }
+      args$control <- control
+    }
+    return(do.call(gofmetric::gof_test, args))
+  }
+
   common <- list(
     data = x,
     null = list(type = "composite"),
@@ -483,18 +504,39 @@ run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed,
   if (identical(family, "lg")) {
     return(do.call(multiplier_bootstrap_logistic_gaussian, c(common, list(unknown_param = "both"))))
   }
-  if (identical(family, "vmf")) {
-    return(do.call(multiplier_bootstrap_vmf, c(common, list(
-      unknown_param = "xi", distance_type = "geodesic"
-    ))))
-  }
-  if (identical(family, "hvmf")) {
-    return(do.call(multiplier_bootstrap_hvmf, c(common, list(
-      unknown_param = "both", fast_multiplier_backend = "cpp", fuse_ks_cvm = TRUE,
-      cache_block_corrections = "auto"
-    ))))
-  }
   stop(sprintf("Unsupported family '%s'.", family))
+}
+
+section6_directional_result <- function(out, fit) {
+  bootstrap <- fit$bootstrap
+  if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
+    stop("Section 6 directional: expected joint FAST without fallback.")
+  }
+  diagnostics <- fit$diagnostics
+  required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
+                "derivative_method_effective")
+  missing <- setdiff(required, names(diagnostics))
+  if (length(missing)) {
+    stop("Section 6 directional: missing diagnostics: ", paste(missing, collapse = ", "))
+  }
+  if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
+      !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp") ||
+      !identical(diagnostics[["derivative_method_effective"]], out$derivative_method_requested)) {
+    stop("Section 6 directional: unexpected profile backend, FAST backend or derivative method.")
+  }
+  out$ks_pvalue <- fit$inference$ks$p_value
+  out$cvm_pvalue <- fit$inference$cvm$p_value
+  out$ks_reject <- fit$inference$ks$reject
+  out$cvm_reject <- fit$inference$cvm$reject
+  out$bootstrap_method_effective <- "fast_multiplier"
+  out$fallback_to_reestimated <- bootstrap[["fallback"]]
+  out$derivative_method_effective <- diagnostics[["derivative_method_effective"]]
+  # Gaussian quadrature detail columns do not apply to these directional profiles.
+  out$fast_multiplier_backend_effective <- diagnostics[["fast_multiplier_backend_effective"]]
+  # The joint C++ FAST path in main fixes the kernel and requires fusion.
+  out$fast_multiplier_cpp_kernel_effective <- "contiguous_double"
+  out$fast_multiplier_fuse_ks_cvm_effective <- TRUE
+  out
 }
 
 empty_section6_results <- function() {
@@ -546,40 +588,44 @@ run_section6_job <- function(job, B, base_seed, derivative_mc_size, cvm_block_si
       job, x, B, bootstrap_seed, derivative_seed, derivative_mc_size,
       cvm_block_size, derivative_method = derivative_method
     )
-    diagnostics <- fit$diagnostics
-    out$ks_pvalue <- fit$inference$ks$p_value
-    out$cvm_pvalue <- fit$inference$cvm$p_value
-    out$ks_reject <- fit$inference$ks$reject
-    out$cvm_reject <- fit$inference$cvm$reject
-    out$bootstrap_method_effective <- diagnostics$effective_bootstrap_method %||% NA_character_
-    out$derivative_method_effective <- diagnostics$derivative_method_effective %||%
-      diagnostics$derivative_method %||% NA_character_
-    out$derivative_method_selection_source <-
-      diagnostics$derivative_method_selection_source %||% NA_character_
-    out$quadrature_algorithm <- diagnostics$quadrature_algorithm %||% NA_character_
-    out$quadrature_abs_tol <- diagnostics$quadrature_abs_tol %||% NA_real_
-    out$quadrature_max_terms <- diagnostics$quadrature_max_terms %||% NA_integer_
-    out$quadrature_max_terms_used <-
-      diagnostics$quadrature_max_terms_used %||% NA_integer_
-    out$quadrature_max_residual_error_estimate <-
-      diagnostics$quadrature_max_residual_error_estimate %||% NA_real_
-    out$fallback_to_reestimated <- isTRUE(diagnostics$fallback_to_reestimated)
-    out$fast_multiplier_backend_effective <- diagnostics$fast_multiplier_backend_effective %||% NA_character_
-    out$fast_multiplier_cpp_kernel_effective <-
-      diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_
-    out$fast_multiplier_fuse_ks_cvm_effective <- isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective)
-    if (!identical(out$bootstrap_method_effective, "fast_multiplier") ||
-        !identical(out$fast_multiplier_backend_effective, "cpp") ||
-        !identical(out$fast_multiplier_cpp_kernel_effective, "contiguous_double") ||
-        !isTRUE(out$fast_multiplier_fuse_ks_cvm_effective) ||
-        !identical(out$derivative_method_effective, derivative_method)) {
-      out$status <- "nonconforming"
-      out$error_message <- paste(
-        "Requested fast, fused C++ KS/CvM bootstrap or derivative method was not effective.",
-        sprintf("requested_derivative_method=%s", derivative_method),
-        sprintf("effective_derivative_method=%s", out$derivative_method_effective),
-        sprintf("effective_cpp_kernel=%s", out$fast_multiplier_cpp_kernel_effective)
-      )
+    if (job$family %in% c("vmf", "hvmf")) {
+      out <- section6_directional_result(out, fit)
+    } else {
+      diagnostics <- fit$diagnostics
+      out$ks_pvalue <- fit$inference$ks$p_value
+      out$cvm_pvalue <- fit$inference$cvm$p_value
+      out$ks_reject <- fit$inference$ks$reject
+      out$cvm_reject <- fit$inference$cvm$reject
+      out$bootstrap_method_effective <- diagnostics$effective_bootstrap_method %||% NA_character_
+      out$derivative_method_effective <- diagnostics$derivative_method_effective %||%
+        diagnostics$derivative_method %||% NA_character_
+      out$derivative_method_selection_source <-
+        diagnostics$derivative_method_selection_source %||% NA_character_
+      out$quadrature_algorithm <- diagnostics$quadrature_algorithm %||% NA_character_
+      out$quadrature_abs_tol <- diagnostics$quadrature_abs_tol %||% NA_real_
+      out$quadrature_max_terms <- diagnostics$quadrature_max_terms %||% NA_integer_
+      out$quadrature_max_terms_used <-
+        diagnostics$quadrature_max_terms_used %||% NA_integer_
+      out$quadrature_max_residual_error_estimate <-
+        diagnostics$quadrature_max_residual_error_estimate %||% NA_real_
+      out$fallback_to_reestimated <- isTRUE(diagnostics$fallback_to_reestimated)
+      out$fast_multiplier_backend_effective <- diagnostics$fast_multiplier_backend_effective %||% NA_character_
+      out$fast_multiplier_cpp_kernel_effective <-
+        diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_
+      out$fast_multiplier_fuse_ks_cvm_effective <- isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective)
+      if (!identical(out$bootstrap_method_effective, "fast_multiplier") ||
+          !identical(out$fast_multiplier_backend_effective, "cpp") ||
+          !identical(out$fast_multiplier_cpp_kernel_effective, "contiguous_double") ||
+          !isTRUE(out$fast_multiplier_fuse_ks_cvm_effective) ||
+          !identical(out$derivative_method_effective, derivative_method)) {
+        out$status <- "nonconforming"
+        out$error_message <- paste(
+          "Requested fast, fused C++ KS/CvM bootstrap or derivative method was not effective.",
+          sprintf("requested_derivative_method=%s", derivative_method),
+          sprintf("effective_derivative_method=%s", out$derivative_method_effective),
+          sprintf("effective_cpp_kernel=%s", out$fast_multiplier_cpp_kernel_effective)
+        )
+      }
     }
     out
   }, error = function(e) {

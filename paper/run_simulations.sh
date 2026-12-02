@@ -384,7 +384,6 @@ campaign 5 simulation_results/section6_new_scenarios/final_calibration_vmf_31_or
     --beta_values=0 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260908
 campaign 5 simulation_results/section6_new_scenarios/final_power_vmf_31_orthogonal_mu_only_kappa2_beta0p5_1_d2_5_n50_100_200_400_M1000_B1000 \
   scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
@@ -394,7 +393,6 @@ campaign 5 simulation_results/section6_new_scenarios/final_power_vmf_31_orthogon
     --beta_values=0.5,1 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260915
 campaign 5 simulation_results/section6_new_scenarios/final_calibration_vmf_31_orthogonal_mu_only_kappa2_beta0_d2_5_n800_M1000_B1000 \
   scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
@@ -404,7 +402,6 @@ campaign 5 simulation_results/section6_new_scenarios/final_calibration_vmf_31_or
     --beta_values=0 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260908
 campaign 5 simulation_results/section6_new_scenarios/final_power_vmf_31_orthogonal_mu_only_kappa2_beta0p5_1_d2_5_n800_M1000_B1000 \
   scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
@@ -414,7 +411,6 @@ campaign 5 simulation_results/section6_new_scenarios/final_power_vmf_31_orthogon
     --beta_values=0.5,1 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260916
 
 # Scenario 6: vMF versus projected normal.
@@ -426,7 +422,6 @@ campaign 6 simulation_results/section6_new_scenarios/final_calibration_vmf_32_me
     --beta_values=0 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260902
 campaign 6 simulation_results/section6_new_scenarios/final_power_vmf_32_projected_normal_2sqrt_d_kappa2d_beta_half_d2_5_n50_100_200_400_M1000_B1000 \
   scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
@@ -436,7 +431,6 @@ campaign 6 simulation_results/section6_new_scenarios/final_power_vmf_32_projecte
     --beta_values=0.5,1 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260913
 campaign 6 simulation_results/section6_new_scenarios/final_calibration_vmf_32_mean_d_beta0_d2_5_n800_M1000_B1000 \
   scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
@@ -446,7 +440,6 @@ campaign 6 simulation_results/section6_new_scenarios/final_calibration_vmf_32_me
     --beta_values=0 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260902
 campaign 6 simulation_results/section6_new_scenarios/final_power_vmf_32_projected_normal_2sqrt_d_kappa2d_beta_half_d2_5_n800_M1000_B1000 \
   scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
@@ -456,7 +449,6 @@ campaign 6 simulation_results/section6_new_scenarios/final_power_vmf_32_projecte
     --beta_values=0.5,1 \
     --M=1000 \
     --B=1000 \
-    --cvm_block_size=50 \
     --seed=20260914
 
 # Scenario 7: HvMF radial mixture.
@@ -470,8 +462,6 @@ campaign 7 simulation_results/section6_new_scenarios/final_calibration_hvmf_1_mi
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 campaign 7 simulation_results/section6_new_scenarios/final_hvmf_1_radial_c_sqrt2_beta0p5_1_d2_5_n50_100_200_400_M1000_B1000_quadrature_F_integral_pmax0999 \
   scripts/run_section6_new_scenarios.R \
@@ -483,8 +473,6 @@ campaign 7 simulation_results/section6_new_scenarios/final_hvmf_1_radial_c_sqrt2
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 campaign 7 simulation_results/section6_new_scenarios/final_calibration_hvmf_1_mixture_beta0_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
   scripts/run_section6_new_scenarios.R \
@@ -496,8 +484,6 @@ campaign 7 simulation_results/section6_new_scenarios/final_calibration_hvmf_1_mi
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 campaign 7 simulation_results/section6_new_scenarios/final_hvmf_1_radial_c_sqrt2_beta0p5_1_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
   scripts/run_section6_new_scenarios.R \
@@ -509,8 +495,6 @@ campaign 7 simulation_results/section6_new_scenarios/final_hvmf_1_radial_c_sqrt2
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 
 # Scenario 8: HvMF angular concentration.
@@ -524,8 +508,6 @@ campaign 8 simulation_results/section6_new_scenarios/final_calibration_hvmf_2_an
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 campaign 8 simulation_results/section6_new_scenarios/final_power_hvmf_2_angular_sqrt_d_concentration_beta0p5_1_d2_5_n50_100_200_400_M1000_B1000_quadrature_F_integral_pmax0999 \
   scripts/run_section6_new_scenarios.R \
@@ -537,8 +519,6 @@ campaign 8 simulation_results/section6_new_scenarios/final_power_hvmf_2_angular_
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 campaign 8 simulation_results/section6_new_scenarios/final_calibration_hvmf_2_angular_sqrt_d_concentration_beta0_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
   scripts/run_section6_new_scenarios.R \
@@ -550,8 +530,6 @@ campaign 8 simulation_results/section6_new_scenarios/final_calibration_hvmf_2_an
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 campaign 8 simulation_results/section6_new_scenarios/final_power_hvmf_2_angular_sqrt_d_concentration_beta0p5_1_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
   scripts/run_section6_new_scenarios.R \
@@ -563,8 +541,6 @@ campaign 8 simulation_results/section6_new_scenarios/final_power_hvmf_2_angular_
     --M=1000 \
     --B=1000 \
     --derivative_method=quadrature \
-    --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260830
 
 printf '\nDone.\n'

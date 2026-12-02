@@ -115,53 +115,8 @@ vmf_mu_only_fixed_kappa_job <- function(job, B, base_seed, cvm_block_size) {
   out <- tryCatch({
     set.seed(data_seed)
     x <- generate_vmf_mu_only_fixed_kappa_sample(job)
-    fit <- multiplier_bootstrap_vmf_fixed_kappa(
-      data = x, kappa = job$kappa, null = list(type = "composite"),
-      statistics = c("ks", "cvm"), ks_grid = make_sample_unique_distance_ks_grid(),
-      B = as.integer(B), alpha = 0.05, n_cores = 1L, seed = bootstrap_seed,
-      bootstrap_method = "fast_multiplier",
-      keep = list(observed_process = FALSE, bootstrap_statistics = FALSE, bootstrap_thetas = FALSE),
-      control = list(
-        derivative_method = "quadrature", fast_multiplier_cvm_block_size = as.integer(cvm_block_size),
-        fast_multiplier_backend = "cpp", fast_multiplier_cpp_kernel = "contiguous_double",
-        fast_multiplier_fuse_ks_cvm = TRUE, fast_multiplier_cache_corrections = "auto",
-        fast_multiplier_stream_chunk_size = 100L, vmf_profile_method = "tabulated",
-        vmf_profile_n_u = 4097L
-      ),
-      distance_type = "geodesic", distance_profile_backend = "r",
-      fast_multiplier_backend = "cpp", fast_multiplier_cpp_kernel = "contiguous_double",
-      fuse_ks_cvm = TRUE, cache_block_corrections = "auto"
-    )
-    diagnostics <- fit$diagnostics
-    out$ks_pvalue <- fit$inference$ks$p_value
-    out$cvm_pvalue <- fit$inference$cvm$p_value
-    out$ks_reject <- fit$inference$ks$reject
-    out$cvm_reject <- fit$inference$cvm$reject
-    out$bootstrap_method_effective <- diagnostics$effective_bootstrap_method %||% NA_character_
-    out$derivative_method_effective <- diagnostics$derivative_method_effective %||%
-      diagnostics$derivative_method %||% NA_character_
-    out$quadrature_algorithm <- diagnostics$quadrature_algorithm %||% NA_character_
-    out$quadrature_abs_tol <- diagnostics$quadrature_abs_tol %||% NA_real_
-    out$quadrature_max_terms <- diagnostics$quadrature_max_terms %||% NA_integer_
-    out$quadrature_max_terms_used <- diagnostics$quadrature_max_terms_used %||% NA_integer_
-    out$quadrature_max_residual_error_estimate <-
-      diagnostics$quadrature_max_residual_error_estimate %||% NA_real_
-    out$fallback_to_reestimated <- isTRUE(diagnostics$fallback_to_reestimated)
-    out$fast_multiplier_backend_effective <- diagnostics$fast_multiplier_backend_effective %||% NA_character_
-    out$fast_multiplier_cpp_kernel_effective <-
-      diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_
-    out$fast_multiplier_fuse_ks_cvm_effective <-
-      isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective)
-    conforming <- identical(out$bootstrap_method_effective, "fast_multiplier") &&
-      identical(out$derivative_method_effective, "quadrature") &&
-      identical(out$fast_multiplier_backend_effective, "cpp") &&
-      identical(out$fast_multiplier_cpp_kernel_effective, "contiguous_double") &&
-      isTRUE(out$fast_multiplier_fuse_ks_cvm_effective) && !isTRUE(out$fallback_to_reestimated)
-    if (!conforming) {
-      out$status <- "nonconforming"
-      out$error_message <- "Requested fixed-kappa quadrature, fused C++ fast bootstrap was not effective."
-    }
-    out
+    fit <- run_section6_bootstrap(job, x, B, bootstrap_seed, derivative_method = "quadrature")
+    section6_directional_result(out, fit)
   }, error = function(error) {
     out$status <- "error"
     out$error_message <- conditionMessage(error)

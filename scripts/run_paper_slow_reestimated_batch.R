@@ -236,94 +236,20 @@ generate_exact_null_sample <- function(job) {
 }
 
 run_reestimated <- function(x, bootstrap_seed) {
-  if (scenario %in% paste0("S", 1:4)) {
-    family <- switch(scenario, S1 = "restricted_spiked_normal", S2 = "normal_sigma_Id",
-                     S3 = "logistic_gaussian", S4 = "logistic_gaussian_ar1")
-    null <- list(type = "composite")
-    if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
-    return(gofmetric::gof_test(
-      data = x, h0 = family, null = null, bootstrap = "reestimated",
-      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
-      B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
-      keep = list(bootstrap_statistics = FALSE)
-    ))
-  }
-
-  # Directional scenarios retain the historical calls pending profile provenance.
-  common <- list(
-    data = x,
-    null = list(type = "composite"),
-    statistics = c("ks", "cvm"),
-    ks_grid = make_sample_unique_distance_ks_grid(),
-    B = B,
-    alpha = alpha,
-    n_cores = 1L,
-    seed = as.integer(bootstrap_seed),
-    bootstrap_method = "reestimated",
-    keep = list(
-      observed_process = FALSE,
-      bootstrap_statistics = FALSE,
-      bootstrap_thetas = FALSE
-    ),
-    distance_profile_backend = "r"
+  family <- switch(scenario, S1 = "restricted_spiked_normal", S2 = "normal_sigma_Id",
+                   S3 = "logistic_gaussian", S4 = "logistic_gaussian_ar1",
+                   S5 = "vmf_fixed_kappa", S6 = "vmf", S7 = "hvmf", S8 = "hvmf")
+  null <- list(type = "composite")
+  if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
+  args <- list(
+    data = x, h0 = family, null = null, bootstrap = "reestimated",
+    statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+    B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
+    keep = list(bootstrap_statistics = FALSE)
   )
-
-  control_common <- list(
-    reestimated_fuse_ks_cvm = TRUE,
-    progress_bar = FALSE
-  )
-
-  if (scenario == "S5") {
-    return(do.call(
-      multiplier_bootstrap_vmf_fixed_kappa,
-      c(
-        common,
-        list(
-          kappa = 2,
-          distance_type = "geodesic",
-          control = c(
-            control_common,
-            list(vmf_profile_method = "integral")
-          )
-        )
-      )
-    ))
-  }
-
-  if (scenario == "S6") {
-    return(do.call(
-      multiplier_bootstrap_vmf,
-      c(
-        common,
-        list(
-          unknown_param = "xi",
-          distance_type = "geodesic",
-          control = c(
-            control_common,
-            list(vmf_profile_method = "integral")
-          )
-        )
-      )
-    ))
-  }
-
-  if (scenario %in% c("S7", "S8")) {
-    return(do.call(
-      multiplier_bootstrap_hvmf,
-      c(
-        common,
-        list(
-          unknown_param = "both",
-          control = c(
-            control_common,
-            list(hvmf_profile_method = "integral")
-          )
-        )
-      )
-    ))
-  }
-
-  stop("Unsupported scenario.")
+  if (scenario %in% c("S5", "S6")) args$distance_type <- "geodesic"
+  if (scenario == "S5") args$kappa <- 2
+  do.call(gofmetric::gof_test, args)
 }
 
 run_one <- function(job) {
@@ -370,23 +296,11 @@ run_one <- function(job) {
     base$cvm_pvalue <- fit$inference$cvm$p_value
     base$ks_reject <- fit$inference$ks$reject
     base$cvm_reject <- fit$inference$cvm$reject
-    if (scenario %in% paste0("S", 1:4)) {
-      if (!identical(fit$bootstrap[["used"]], "reestimated") ||
-          !identical(fit$bootstrap[["fallback"]], FALSE)) {
-        stop("run_reestimated: unexpected or missing bootstrap method or fallback.")
-      }
-      base$effective_bootstrap_method <- "reestimated"
-    } else {
-      base$effective_bootstrap_method <-
-        fit$diagnostics$effective_bootstrap_method %||% NA_character_
+    if (!identical(fit$bootstrap[["used"]], "reestimated") ||
+        !identical(fit$bootstrap[["fallback"]], FALSE)) {
+      stop("run_reestimated: unexpected or missing bootstrap method or fallback.")
     }
-
-    if (!identical(
-      base$effective_bootstrap_method,
-      "reestimated"
-    )) {
-      stop("Requested reestimated bootstrap was not effective.")
-    }
+    base$effective_bootstrap_method <- "reestimated"
 
     base$warning_message <- if (length(warnings)) {
       paste(unique(warnings), collapse = " | ")

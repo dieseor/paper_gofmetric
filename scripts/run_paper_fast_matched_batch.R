@@ -242,11 +242,20 @@ generate_exact_null_sample <- function(job) {
 }
 
 run_fast <- function(x, bootstrap_seed) {
+  family <- switch(scenario, S1 = "restricted_spiked_normal", S2 = "normal_sigma_Id",
+                   S3 = "logistic_gaussian", S4 = "logistic_gaussian_ar1",
+                   S5 = "vmf_fixed_kappa", S6 = "vmf", S7 = "hvmf", S8 = "hvmf")
+  null <- list(type = "composite")
+  if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
+  args <- list(
+    data = x, h0 = family, null = null, bootstrap = "fast",
+    statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+    B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
+    keep = list(bootstrap_statistics = FALSE)
+  )
+  if (scenario %in% c("S5", "S6")) args$distance_type <- "geodesic"
+  if (scenario == "S5") args$kappa <- 2
   if (scenario %in% paste0("S", 1:4)) {
-    family <- switch(scenario, S1 = "restricted_spiked_normal", S2 = "normal_sigma_Id",
-                     S3 = "logistic_gaussian", S4 = "logistic_gaussian_ar1")
-    null <- list(type = "composite")
-    if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
     derivative_seed <- as.integer((as.numeric(bootstrap_seed) + 10000019) %% 2147483647)
     control <- list(derivative_mc_size = 10000L, derivative_mc_seed = derivative_seed,
                     bootstrap_chunk_size = 100L)
@@ -254,110 +263,12 @@ run_fast <- function(x, bootstrap_seed) {
       control$derivative_method <- "score_mc"
       control$fast_multiplier_cache_corrections <- TRUE
     }
-    return(gofmetric::gof_test(
-      data = x, h0 = family, null = null, bootstrap = "fast",
-      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
-      B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
-      keep = list(bootstrap_statistics = FALSE),
-      control = control
-    ))
+  } else {
+    control <- list(derivative_grid_size = 4097L, bootstrap_chunk_size = 100L)
+    if (scenario != "S5") control$derivative_method <- "quadrature"
   }
-
-  # Directional scenarios retain the historical calls pending profile provenance.
-  derivative_seed <- as.integer(
-    (as.numeric(bootstrap_seed) + 10000019) %% 2147483647
-  )
-  common <- list(
-    data = x,
-    null = list(type = "composite"),
-    statistics = c("ks", "cvm"),
-    ks_grid = make_sample_unique_distance_ks_grid(),
-    B = B,
-    alpha = alpha,
-    n_cores = 1L,
-    seed = as.integer(bootstrap_seed),
-    bootstrap_method = "fast_multiplier",
-    keep = list(
-      observed_process = FALSE,
-      bootstrap_statistics = FALSE,
-      bootstrap_thetas = FALSE
-    ),
-    distance_profile_backend = "r"
-  )
-
-  control_common <- list(
-    derivative_method = "quadrature",
-    derivative_mc_size = 10000L,
-    derivative_mc_seed = derivative_seed,
-    fast_multiplier_cvm_block_size = 50L,
-    fast_multiplier_backend = "cpp",
-    fast_multiplier_cpp_kernel = "contiguous_double",
-    fast_multiplier_fuse_ks_cvm = TRUE,
-    fast_multiplier_cache_corrections = "auto",
-    fast_multiplier_stream_chunk_size = 100L,
-    progress_bar = FALSE
-  )
-  fast_args <- list(
-    fast_multiplier_backend = "cpp",
-    fast_multiplier_cpp_kernel = "contiguous_double",
-    fuse_ks_cvm = TRUE,
-    cache_block_corrections = "auto"
-  )
-
-  if (scenario == "S5") {
-    return(do.call(
-      multiplier_bootstrap_vmf_fixed_kappa,
-      c(
-        common,
-        list(
-          kappa = 2,
-          distance_type = "geodesic",
-          control = c(
-            control_common,
-            list(vmf_profile_method = "integral")
-          )
-        ),
-        fast_args
-      )
-    ))
-  }
-
-  if (scenario == "S6") {
-    return(do.call(
-      multiplier_bootstrap_vmf,
-      c(
-        common,
-        list(
-          unknown_param = "xi",
-          distance_type = "geodesic",
-          control = c(
-            control_common,
-            list(vmf_profile_method = "integral")
-          )
-        ),
-        fast_args
-      )
-    ))
-  }
-
-  if (scenario %in% c("S7", "S8")) {
-    return(do.call(
-      multiplier_bootstrap_hvmf,
-      c(
-        common,
-        list(
-          unknown_param = "both",
-          control = c(
-            control_common,
-            list(hvmf_profile_method = "integral")
-          )
-        ),
-        fast_args
-      )
-    ))
-  }
-
-  stop("Unsupported scenario.")
+  args$control <- control
+  do.call(gofmetric::gof_test, args)
 }
 
 run_one <- function(job) {
@@ -404,23 +315,11 @@ run_one <- function(job) {
     base$cvm_pvalue <- fit$inference$cvm$p_value
     base$ks_reject <- fit$inference$ks$reject
     base$cvm_reject <- fit$inference$cvm$reject
-    if (scenario %in% paste0("S", 1:4)) {
-      if (!identical(fit$bootstrap[["used"]], "fast") ||
-          !identical(fit$bootstrap[["fallback"]], FALSE)) {
-        stop("run_fast: unexpected or missing bootstrap method or fallback.")
-      }
-      base$effective_bootstrap_method <- "fast_multiplier"
-    } else {
-      base$effective_bootstrap_method <-
-        fit$diagnostics$effective_bootstrap_method %||% NA_character_
+    if (!identical(fit$bootstrap[["used"]], "fast") ||
+        !identical(fit$bootstrap[["fallback"]], FALSE)) {
+      stop("run_fast: unexpected or missing bootstrap method or fallback.")
     }
-
-    if (!identical(
-      base$effective_bootstrap_method,
-      "fast_multiplier"
-    )) {
-      stop("Requested fast multiplier bootstrap was not effective.")
-    }
+    base$effective_bootstrap_method <- "fast_multiplier"
 
     base$warning_message <- if (length(warnings)) {
       paste(unique(warnings), collapse = " | ")
