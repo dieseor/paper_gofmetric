@@ -42,7 +42,6 @@ campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_
     --B=1000 \
     --lambda=2 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260833
 campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n50_100_200_400_M1000_B1000_beta0p5_Nderiv10000 \
   scripts/run_restricted_spiked_normal_covariance_alternatives.R \
@@ -54,7 +53,6 @@ campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_
     --B=1000 \
     --lambda=2 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260833
 campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n50_100_200_400_M1000_B1000_beta1_Nderiv10000 \
   scripts/run_restricted_spiked_normal_covariance_alternatives.R \
@@ -66,7 +64,6 @@ campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_
     --B=1000 \
     --lambda=2 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260833
 campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n800_M1000_B1000_beta0_Nderiv10000_cachetrue \
   scripts/run_restricted_spiked_normal_covariance_alternatives.R \
@@ -78,7 +75,6 @@ campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_
     --B=1000 \
     --lambda=2 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260833
 campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n800_M1000_B1000_beta0p5_Nderiv10000_cachetrue \
   scripts/run_restricted_spiked_normal_covariance_alternatives.R \
@@ -90,7 +86,6 @@ campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_
     --B=1000 \
     --lambda=2 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260833
 campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n800_M1000_B1000_beta1_Nderiv10000_cachetrue \
   scripts/run_restricted_spiked_normal_covariance_alternatives.R \
@@ -102,7 +97,6 @@ campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_
     --B=1000 \
     --lambda=2 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260833
 
 # Scenario 2: normal versus multivariate t.
@@ -115,7 +109,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n50_100_200_400_M1000_B1000_beta0p5_Nderiv10000 \
@@ -127,7 +120,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n50_100_200_400_M1000_B1000_beta1_Nderiv10000 \
@@ -139,7 +131,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n800_M1000_B1000_beta0_Nderiv10000 \
@@ -151,7 +142,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n800_M1000_B1000_beta0p5_Nderiv10000 \
@@ -163,7 +153,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n800_M1000_B1000_beta1_Nderiv10000 \
@@ -175,7 +164,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n50_100_200_400_M1000_B1000_beta0_Nderiv10000 \
@@ -187,7 +175,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n50_100_200_400_M1000_B1000_beta0p5_Nderiv10000 \
@@ -199,7 +186,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n50_100_200_400_M1000_B1000_beta1_Nderiv10000 \
@@ -211,7 +197,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n800_M1000_B1000_beta0_Nderiv10000 \
@@ -223,7 +208,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n800_M1000_B1000_beta0p5_Nderiv10000 \
@@ -235,7 +219,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n800_M1000_B1000_beta1_Nderiv10000 \
@@ -247,7 +230,6 @@ campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --cache_corrections=auto \
     --seed=20260728
 
@@ -261,7 +243,6 @@ campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0_d2_d5_n50_100_2
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260904
 campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0p5_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
@@ -272,7 +253,6 @@ campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0p5_d2_d5_n50_100
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260904
 campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta1_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
@@ -283,7 +263,6 @@ campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta1_d2_d5_n50_100_2
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260904
 campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0_d2_d5_n800_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
@@ -294,7 +273,6 @@ campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0_d2_d5_n800_M100
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260904
 campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0p5_d2_d5_n800_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
@@ -305,7 +283,6 @@ campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0p5_d2_d5_n800_M1
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260904
 campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta1_d2_d5_n800_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
@@ -316,7 +293,6 @@ campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta1_d2_d5_n800_M100
     --M=1000 \
     --B=1000 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260904
 
 # Scenario 4: logistic Gaussian AR(1) versus t4.
@@ -332,7 +308,6 @@ campaign 4 simulation_results/lg_t4_ar1_final_beta0_d2_d5_n50_100_200_400_M1000_
     --t_standardized=true \
     --t_ar1_rho=0.5 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260903
 campaign 4 simulation_results/lg_t4_ar1_final_beta0p5_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
@@ -346,7 +321,6 @@ campaign 4 simulation_results/lg_t4_ar1_final_beta0p5_d2_d5_n50_100_200_400_M100
     --t_standardized=true \
     --t_ar1_rho=0.5 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260903
 campaign 4 simulation_results/lg_t4_ar1_final_beta1_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
@@ -360,7 +334,6 @@ campaign 4 simulation_results/lg_t4_ar1_final_beta1_d2_d5_n50_100_200_400_M1000_
     --t_standardized=true \
     --t_ar1_rho=0.5 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260903
 campaign 4 simulation_results/lg_t4_ar1_final_beta0_d2_d5_n800_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
@@ -374,7 +347,6 @@ campaign 4 simulation_results/lg_t4_ar1_final_beta0_d2_d5_n800_M1000_B1000_Nderi
     --t_standardized=true \
     --t_ar1_rho=0.5 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260903
 campaign 4 simulation_results/lg_t4_ar1_final_beta0p5_d2_d5_n800_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
@@ -388,7 +360,6 @@ campaign 4 simulation_results/lg_t4_ar1_final_beta0p5_d2_d5_n800_M1000_B1000_Nde
     --t_standardized=true \
     --t_ar1_rho=0.5 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260903
 campaign 4 simulation_results/lg_t4_ar1_final_beta1_d2_d5_n800_M1000_B1000_Nderiv10000 \
   scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
@@ -402,7 +373,6 @@ campaign 4 simulation_results/lg_t4_ar1_final_beta1_d2_d5_n800_M1000_B1000_Nderi
     --t_standardized=true \
     --t_ar1_rho=0.5 \
     --derivative_mc_size=10000 \
-    --cvm_block_size=50 \
     --seed=20260903
 
 # Scenario 5: vMF with fixed kappa, orthogonal mixture.

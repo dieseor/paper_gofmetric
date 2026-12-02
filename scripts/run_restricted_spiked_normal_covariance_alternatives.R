@@ -364,24 +364,14 @@ run_restricted_spiked_covariance_alternatives <- function(
 
   catalog <- restricted_spiked_mean_catalog()
   call_fast <- function(x, bootstrap_seed, derivative_seed) {
-    multiplier_bootstrap_restricted_spiked_normal(
-      data = x, null = list(type = "composite"), statistics = c("ks", "cvm"),
-      ks_grid = make_sample_unique_distance_ks_grid(), B = B, alpha = 0.05,
-      n_cores = 1L, seed = bootstrap_seed, bootstrap_method = "fast_multiplier",
-      keep = list(observed_process = FALSE, bootstrap_statistics = FALSE,
-                  bootstrap_thetas = FALSE),
+    gofmetric::gof_test(
+      data = x, h0 = "restricted_spiked_normal", null = list(type = "composite"),
+      bootstrap = "fast", statistics = c("ks", "cvm"),
+      ks_grid = list(mode = "sample_points_unique_distances"), B = B, alpha = 0.05,
+      n_cores = 1L, seed = bootstrap_seed, keep = list(bootstrap_statistics = FALSE),
       control = list(
-        derivative_method = "score_mc", derivative_mc_size = derivative_mc_size,
-        derivative_mc_seed = derivative_seed,
-        fast_multiplier_cvm_block_size = cvm_block_size,
-        fast_multiplier_backend = "cpp",
-        fast_multiplier_cpp_kernel = "contiguous_double",
-        fast_multiplier_fuse_ks_cvm = TRUE,
-        fast_multiplier_cache_corrections = "auto", progress_bar = FALSE
-      ),
-      distance_profile_backend = "r", fast_multiplier_backend = "cpp",
-      fast_multiplier_cpp_kernel = "contiguous_double", fuse_ks_cvm = TRUE,
-      cache_block_corrections = "auto"
+        derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed
+      )
     )
   }
   run_job <- function(row) {
@@ -425,6 +415,33 @@ run_restricted_spiked_covariance_alternatives <- function(
       score <- restricted_spiked_normal_score_matrix(x, fitted)
       eig <- eigen(fitted$Sigma, symmetric = TRUE, only.values = TRUE)$values
       diagnostics <- result$diagnostics
+      bootstrap <- result$bootstrap
+      if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
+        stop("restricted_spiked_normal: expected joint FAST without fallback.")
+      }
+      required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
+                    "derivative_method_effective", "vhat_method")
+      missing <- setdiff(required, names(diagnostics))
+      if (length(missing)) {
+        stop("restricted_spiked_normal: missing diagnostics: ", paste(missing, collapse = ", "))
+      }
+      if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
+          !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp")) {
+        stop("restricted_spiked_normal: expected R profiles and C++ FAST replicates.")
+      }
+      runtime <- list(
+        effective_bootstrap_method = "fast_multiplier",
+        fallback_to_reestimated = bootstrap[["fallback"]],
+        fast_backend = diagnostics[["fast_multiplier_backend_effective"]],
+        fast_kernel = "contiguous_double",
+        fast_fused = TRUE,
+        derivative_method = diagnostics[["derivative_method_effective"]],
+        vhat_method = diagnostics[["vhat_method"]],
+        sample_grid_mode = result$grid$mode,
+        shared_sample_ks_cvm_cache = TRUE,
+        lightweight_ks_prep = TRUE,
+        lightweight_cvm_prep = TRUE
+      )
       output <- cbind(base, data.frame(
         theta_hat = paste(fitted$theta, collapse = ";"), lambda_hat = fitted$lambda,
         sigma_eigen_max_error = max(abs(sort(eig) - sort(c(1 + fitted$lambda, rep(1, d - 1L))))),
@@ -435,17 +452,7 @@ run_restricted_spiked_covariance_alternatives <- function(
         ks_pvalue = result$inference$ks$p_value,
         cvm_pvalue = result$inference$cvm$p_value,
         ks_reject = result$inference$ks$reject, cvm_reject = result$inference$cvm$reject,
-        effective_bootstrap_method = diagnostics$effective_bootstrap_method %||% NA_character_,
-        fallback_to_reestimated = isTRUE(diagnostics$fallback_to_reestimated),
-        fast_backend = diagnostics$fast_multiplier_backend_effective %||% NA_character_,
-        fast_kernel = diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_,
-        fast_fused = isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective),
-        derivative_method = diagnostics$derivative_method_effective %||% NA_character_,
-        vhat_method = diagnostics$vhat_method %||% NA_character_,
-        sample_grid_mode = result$grid$mode %||% NA_character_,
-        shared_sample_ks_cvm_cache = isTRUE(diagnostics$shared_sample_ks_cvm_cache),
-        lightweight_ks_prep = isTRUE(diagnostics$lightweight_ks_prep),
-        lightweight_cvm_prep = isTRUE(diagnostics$lightweight_cvm_prep),
+        runtime,
         elapsed_seconds = proc.time()[["elapsed"]] - elapsed_start,
         stringsAsFactors = FALSE
       ))

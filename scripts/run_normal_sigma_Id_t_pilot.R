@@ -210,19 +210,15 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
       if (any(is_t)) x[is_t, ] <- standardized_multivariate_t(sum(is_t), base$d, nu)
       warnings <- character()
       fit <- withCallingHandlers(
-        multiplier_bootstrap_normal_sigma_Id(
-          data = x, null = list(type = "composite"), statistics = c("ks", "cvm"),
-          ks_grid = make_sample_unique_distance_ks_grid(), B = B, alpha = 0.05,
-          n_cores = 1L, seed = bootstrap_seed, bootstrap_method = "fast_multiplier",
-          keep = list(observed_process = FALSE, bootstrap_statistics = FALSE, bootstrap_thetas = FALSE),
-          control = list(derivative_method = "score_mc", derivative_mc_size = derivative_mc_size,
-            derivative_mc_seed = derivative_seed, fast_multiplier_cvm_block_size = cvm_block_size,
-            fast_multiplier_backend = "cpp", fast_multiplier_cpp_kernel = "contiguous_double",
-            fast_multiplier_fuse_ks_cvm = TRUE, fast_multiplier_cache_corrections = cache_corrections,
-            fast_multiplier_stream_chunk_size = 100L),
-          distance_profile_backend = "r", fast_multiplier_backend = "cpp",
-          fast_multiplier_cpp_kernel = "contiguous_double", fuse_ks_cvm = TRUE,
-          cache_block_corrections = cache_corrections
+        gofmetric::gof_test(
+          data = x, h0 = "normal_sigma_Id", null = list(type = "composite"),
+          bootstrap = "fast", statistics = c("ks", "cvm"),
+          ks_grid = list(mode = "sample_points_unique_distances"), B = B, alpha = 0.05,
+          n_cores = 1L, seed = bootstrap_seed, keep = list(bootstrap_statistics = FALSE),
+          control = list(
+            derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed,
+            bootstrap_chunk_size = 100L, fast_multiplier_cache_corrections = cache_corrections
+          )
         ), warning = function(w) {
           warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning")
         }
@@ -230,20 +226,37 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
       theta_hat <- fit$observed$theta_hat
       score <- normal_sigma_Id_score_matrix(x, theta_hat)
       diagnostics <- fit$diagnostics
+      bootstrap <- fit$bootstrap
+      if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
+        stop("normal_sigma_Id: expected joint FAST without fallback.")
+      }
+      required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
+                    "derivative_method_effective", "vhat_method", "derivative_mc_size")
+      missing <- setdiff(required, names(diagnostics))
+      if (length(missing)) {
+        stop("normal_sigma_Id: missing diagnostics: ", paste(missing, collapse = ", "))
+      }
+      if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
+          !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp")) {
+        stop("normal_sigma_Id: expected R profiles and C++ FAST replicates.")
+      }
+      runtime <- list(
+        effective_bootstrap_method = "fast_multiplier",
+        fallback_to_reestimated = bootstrap[["fallback"]],
+        fast_backend = diagnostics[["fast_multiplier_backend_effective"]],
+        fast_kernel = "contiguous_double",
+        fast_fused = TRUE,
+        derivative_method = diagnostics[["derivative_method_effective"]],
+        derivative_mc_size = diagnostics[["derivative_mc_size"]],
+        vhat_method = diagnostics[["vhat_method"]]
+      )
       out <- cbind(base, data.frame(
         mu_hat = paste(theta_hat$mu, collapse = ";"), sigma_hat = theta_hat$sigma,
         score_mean_norm = sqrt(sum(colMeans(score)^2)),
         ks_statistic = fit$inference$ks$observed, cvm_statistic = fit$inference$cvm$observed,
         ks_pvalue = fit$inference$ks$p_value, cvm_pvalue = fit$inference$cvm$p_value,
         ks_reject = fit$inference$ks$reject, cvm_reject = fit$inference$cvm$reject,
-        effective_bootstrap_method = diagnostics$effective_bootstrap_method %||% NA_character_,
-        fallback_to_reestimated = isTRUE(diagnostics$fallback_to_reestimated),
-        fast_backend = diagnostics$fast_multiplier_backend_effective %||% NA_character_,
-        fast_kernel = diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_,
-        fast_fused = isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective),
-        derivative_method = diagnostics$derivative_method_effective %||% NA_character_,
-        derivative_mc_size = diagnostics$derivative_mc_size %||% NA_integer_,
-        vhat_method = diagnostics$vhat_method %||% NA_character_,
+        runtime,
         elapsed_seconds = proc.time()[["elapsed"]] - began, stringsAsFactors = FALSE
       ))
       out$warning_message <- if (length(warnings)) paste(unique(warnings), collapse = " | ") else NA_character_
@@ -253,6 +266,8 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
       }
       out
     }, error = function(e) {
+      base$status <- "error"
+      base$error_message <- conditionMessage(e)
       cbind(base, data.frame(
         mu_hat = NA_character_, sigma_hat = NA_real_, score_mean_norm = NA_real_,
         ks_statistic = NA_real_, cvm_statistic = NA_real_, ks_pvalue = NA_real_, cvm_pvalue = NA_real_,
@@ -261,7 +276,7 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
         fast_fused = NA, derivative_method = NA_character_, derivative_mc_size = NA_integer_,
         vhat_method = NA_character_, elapsed_seconds = proc.time()[["elapsed"]] - began,
         stringsAsFactors = FALSE
-      ), status = "error", error_message = conditionMessage(e))
+      ))
     })
   }
   total <- nrow(design)

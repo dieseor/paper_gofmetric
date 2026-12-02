@@ -242,6 +242,28 @@ generate_exact_null_sample <- function(job) {
 }
 
 run_fast <- function(x, bootstrap_seed) {
+  if (scenario %in% paste0("S", 1:4)) {
+    family <- switch(scenario, S1 = "restricted_spiked_normal", S2 = "normal_sigma_Id",
+                     S3 = "logistic_gaussian", S4 = "logistic_gaussian_ar1")
+    null <- list(type = "composite")
+    if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
+    derivative_seed <- as.integer((as.numeric(bootstrap_seed) + 10000019) %% 2147483647)
+    control <- list(derivative_mc_size = 10000L, derivative_mc_seed = derivative_seed,
+                    bootstrap_chunk_size = 100L)
+    if (scenario == "S3") {
+      control$derivative_method <- "score_mc"
+      control$fast_multiplier_cache_corrections <- TRUE
+    }
+    return(gofmetric::gof_test(
+      data = x, h0 = family, null = null, bootstrap = "fast",
+      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+      B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
+      keep = list(bootstrap_statistics = FALSE),
+      control = control
+    ))
+  }
+
+  # Directional scenarios retain the historical calls pending profile provenance.
   derivative_seed <- as.integer(
     (as.numeric(bootstrap_seed) + 10000019) %% 2147483647
   )
@@ -264,15 +286,14 @@ run_fast <- function(x, bootstrap_seed) {
   )
 
   control_common <- list(
-    derivative_method = if (scenario %in% paste0("S", 1:4))
-      "score_mc" else "quadrature",
+    derivative_method = "quadrature",
     derivative_mc_size = 10000L,
     derivative_mc_seed = derivative_seed,
     fast_multiplier_cvm_block_size = 50L,
     fast_multiplier_backend = "cpp",
     fast_multiplier_cpp_kernel = "contiguous_double",
     fast_multiplier_fuse_ks_cvm = TRUE,
-    fast_multiplier_cache_corrections = if (scenario == "S3") "true" else "auto",
+    fast_multiplier_cache_corrections = "auto",
     fast_multiplier_stream_chunk_size = 100L,
     progress_bar = FALSE
   )
@@ -280,47 +301,8 @@ run_fast <- function(x, bootstrap_seed) {
     fast_multiplier_backend = "cpp",
     fast_multiplier_cpp_kernel = "contiguous_double",
     fuse_ks_cvm = TRUE,
-    cache_block_corrections = if (scenario == "S3") "true" else "auto"
+    cache_block_corrections = "auto"
   )
-
-  if (scenario == "S1") {
-    return(do.call(
-      multiplier_bootstrap_restricted_spiked_normal,
-      c(common, list(control = control_common), fast_args)
-    ))
-  }
-
-  if (scenario == "S2") {
-    return(do.call(
-      multiplier_bootstrap_normal_sigma_Id,
-      c(common, list(control = control_common), fast_args)
-    ))
-  }
-
-  if (scenario == "S3") {
-    common$null <- list(
-      type = "composite",
-      fixed = list(Sigma_ilr = diag(d))
-    )
-
-    return(do.call(
-      multiplier_bootstrap_logistic_gaussian,
-      c(
-        common,
-        list(
-          unknown_param = "mu",
-          control = control_common
-        )
-      )
-    ))
-  }
-
-  if (scenario == "S4") {
-    return(do.call(
-      multiplier_bootstrap_logistic_gaussian_ar1,
-      c(common, list(control = control_common), fast_args)
-    ))
-  }
 
   if (scenario == "S5") {
     return(do.call(
@@ -422,8 +404,16 @@ run_one <- function(job) {
     base$cvm_pvalue <- fit$inference$cvm$p_value
     base$ks_reject <- fit$inference$ks$reject
     base$cvm_reject <- fit$inference$cvm$reject
-    base$effective_bootstrap_method <-
-      fit$diagnostics$effective_bootstrap_method %||% NA_character_
+    if (scenario %in% paste0("S", 1:4)) {
+      if (!identical(fit$bootstrap[["used"]], "fast") ||
+          !identical(fit$bootstrap[["fallback"]], FALSE)) {
+        stop("run_fast: unexpected or missing bootstrap method or fallback.")
+      }
+      base$effective_bootstrap_method <- "fast_multiplier"
+    } else {
+      base$effective_bootstrap_method <-
+        fit$diagnostics$effective_bootstrap_method %||% NA_character_
+    }
 
     if (!identical(
       base$effective_bootstrap_method,

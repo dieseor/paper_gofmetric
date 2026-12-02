@@ -236,6 +236,20 @@ generate_exact_null_sample <- function(job) {
 }
 
 run_reestimated <- function(x, bootstrap_seed) {
+  if (scenario %in% paste0("S", 1:4)) {
+    family <- switch(scenario, S1 = "restricted_spiked_normal", S2 = "normal_sigma_Id",
+                     S3 = "logistic_gaussian", S4 = "logistic_gaussian_ar1")
+    null <- list(type = "composite")
+    if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
+    return(gofmetric::gof_test(
+      data = x, h0 = family, null = null, bootstrap = "reestimated",
+      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+      B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
+      keep = list(bootstrap_statistics = FALSE)
+    ))
+  }
+
+  # Directional scenarios retain the historical calls pending profile provenance.
   common <- list(
     data = x,
     null = list(type = "composite"),
@@ -258,45 +272,6 @@ run_reestimated <- function(x, bootstrap_seed) {
     reestimated_fuse_ks_cvm = TRUE,
     progress_bar = FALSE
   )
-
-  if (scenario == "S1") {
-    return(do.call(
-      multiplier_bootstrap_restricted_spiked_normal,
-      c(common, list(control = control_common))
-    ))
-  }
-
-  if (scenario == "S2") {
-    return(do.call(
-      multiplier_bootstrap_normal_sigma_Id,
-      c(common, list(control = control_common))
-    ))
-  }
-
-  if (scenario == "S3") {
-    common$null <- list(
-      type = "composite",
-      fixed = list(Sigma_ilr = diag(d))
-    )
-
-    return(do.call(
-      multiplier_bootstrap_logistic_gaussian,
-      c(
-        common,
-        list(
-          unknown_param = "mu",
-          control = control_common
-        )
-      )
-    ))
-  }
-
-  if (scenario == "S4") {
-    return(do.call(
-      multiplier_bootstrap_logistic_gaussian_ar1,
-      c(common, list(control = control_common))
-    ))
-  }
 
   if (scenario == "S5") {
     return(do.call(
@@ -395,8 +370,16 @@ run_one <- function(job) {
     base$cvm_pvalue <- fit$inference$cvm$p_value
     base$ks_reject <- fit$inference$ks$reject
     base$cvm_reject <- fit$inference$cvm$reject
-    base$effective_bootstrap_method <-
-      fit$diagnostics$effective_bootstrap_method %||% NA_character_
+    if (scenario %in% paste0("S", 1:4)) {
+      if (!identical(fit$bootstrap[["used"]], "reestimated") ||
+          !identical(fit$bootstrap[["fallback"]], FALSE)) {
+        stop("run_reestimated: unexpected or missing bootstrap method or fallback.")
+      }
+      base$effective_bootstrap_method <- "reestimated"
+    } else {
+      base$effective_bootstrap_method <-
+        fit$diagnostics$effective_bootstrap_method %||% NA_character_
+    }
 
     if (!identical(
       base$effective_bootstrap_method,
