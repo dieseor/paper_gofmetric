@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Real-data GOF tables of the paper (sunspots, comets, wind, compositions),
 # with the settings and seeds of the runs used in the paper. Those runs were
-# made in several steps: this script up to step 6 (2026-08-31), the sunspot run
+# made in several steps: the preparatory runs (2026-08-31), the sunspot run
 # with Nderiv = 10000 (2026-09-08), steps 7-8 (2026-09-08 and 2026-09-16) and
 # step 9 (2026-08-03, with 10 cores; the result does not depend on the cores).
 # The wind step uses the samples in paper/artifacts/wind/, selected from
@@ -47,90 +47,6 @@ run sunspots Rscript real_data/sunspots/run_sunspots_cycle23_joint_time_space_go
   --time_quad_n=64 \
   --allow_boundary_fast=true \
   --output_dir="$OUT/sunspots"
-
-# 2. Comets: cardioid C2, long and short periods, KS and CvM.
-# 20260526 keeps the effective C2 seeds of the original run, where C2 was the
-# third model in the list.
-export OUT_CARDIOID="$OUT/comets/cardioid_C2"
-run comets_cardioid_C2 Rscript -e '
-source("scripts/run_comets_distance_profile_cardioid.R")
-run_comets_distance_profile_cardioid(
-  output_root = Sys.getenv("OUT_CARDIOID"),
-  stages = c("oort_cvm", "oort_ks", "short_cvm", "short_ks"),
-  model_ids = "C2",
-  cvm_B = 1000L,
-  ks_B = 1000L,
-  ks_grid_mode = "sample_points_unique_distances",
-  n_cores = 3L,
-  base_seed = 20260526L,
-  bootstrap_method = "fast_multiplier",
-  distance_type = "geodesic",
-  control = list(cardioid_optim_control = list(maxit = 1000L))
-)
-'
-
-# 3. Comets: small circle. Only the automatic one-core retry is replaced by an
-# error, so the run never continues with fewer than three workers.
-export OUT_SMALL_CIRCLE="$OUT/comets/small_circle"
-run comets_small_circle Rscript -e '
-source("scripts/run_comets_distance_profile_small_circle_benchmark.R")
-
-run_small_circle_benchmark_stage <- function(
-    data_matrix, statistic, B_value, n_cores, seed,
-    bootstrap_method = "reestimated", distance_type, ks_grid_mode,
-    manual_ks_omega_points, manual_ks_t_points, control) {
-  multiplier_bootstrap_gof(
-    data = data_matrix,
-    spec = make_small_circle_spec(distance_type = distance_type),
-    null = list(type = "composite"),
-    statistics = statistic,
-    ks_grid = if (identical(statistic, "ks")) {
-      make_small_circle_ks_grid_comets(
-        data_matrix = data_matrix,
-        distance_type = distance_type,
-        ks_grid_mode = ks_grid_mode,
-        manual_ks_omega_points = manual_ks_omega_points,
-        manual_ks_t_points = manual_ks_t_points
-      )
-    } else {
-      NULL
-    },
-    B = B_value,
-    alpha = 0.05,
-    n_cores = as.integer(n_cores),
-    seed = as.integer(seed),
-    bootstrap_method = bootstrap_method,
-    keep = list(
-      observed_process = TRUE,
-      bootstrap_statistics = TRUE,
-      bootstrap_thetas = TRUE
-    ),
-    control = control
-  )
-}
-
-tasks <- data.frame(
-  dataset = c("short", "short", "long", "long"),
-  statistic = c("ks", "cvm", "ks", "cvm"),
-  run_id = c("short_ks", "short_cvm", "long_ks", "long_cvm"),
-  stringsAsFactors = FALSE
-)
-
-for (j in seq_len(nrow(tasks))) {
-  task <- tasks[j, , drop = FALSE]
-  run_comets_distance_profile_small_circle_benchmark(
-    output_root = file.path(Sys.getenv("OUT_SMALL_CIRCLE"), task$run_id),
-    dataset = task$dataset[[1L]],
-    B_values = 1000L,
-    statistic = task$statistic[[1L]],
-    n_cores = 3L,
-    ks_grid_mode = "sample_points_unique_distances",
-    base_seed = 20260531L,
-    bootstrap_method = "fast_multiplier",
-    distance_type = "geodesic"
-  )
-}
-'
 
 # 4. Comets: uniform-beta mixture, short and long periods.
 export OUT_UNIFORM_BETA="$OUT/comets/uniform_beta"
@@ -291,10 +207,9 @@ for (j in seq_along(indices)) {
 }
 '
 
-# 7. Comets: joint C2 and SC tests with Nderiv = 10000, using the fits above.
+# 7. Comets: joint C2 and SC tests with Nderiv = 10000.
 run comets_joint Rscript scripts/run_paper_comets_joint_score_mc.R \
   --B=1000 --n_cores=3 \
-  --reference_dir="$OUT" \
   --output_dir="$OUT/comets/joint"
 
 # 8. Comets: uniform-beta mixture with the joint kernel.
