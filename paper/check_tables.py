@@ -174,13 +174,22 @@ def main(tex_path):
         raise AssertionError(f"Simulation table differs: {differences[:5]}")
 
     timing_rows = []
+    elapsed_blocks = {}
+    elapsed_labels = {
+        rf"Elapsed time \eqref{{eq:{method}_bootstrap_process}}": method
+        for method in ("slow", "fast")
+    }
     for line in tables["timing"].splitlines():
+        method = elapsed_labels.get(line.strip())
+        if method:
+            elapsed_blocks[method] = len(timing_rows)
         fields = [field.strip() for field in line.split("&")]
         if len(fields) == 10 and number(fields[1]) in (2, 5):
             values = [number(field) for field in fields[2:]]
             if all(value is not None for value in values):
                 timing_rows.append(values)
     assert len(timing_rows) == 10, len(timing_rows)
+    assert set(elapsed_blocks) == {"slow", "fast"}, elapsed_blocks
     slow = {(row["scenario"], int(row["d"])): row for row in rows("table3_slow_summary.csv")}
     fast = {(row["scenario"], int(row["d"])): row for row in rows("table3_fast_rates.csv")}
     for dimension_index, dimension in enumerate((2, 5)):
@@ -192,8 +201,8 @@ def main(tex_path):
                 assert round(delta, 1) == timing_rows[row_index + dimension_index][scenario_index]
             fast_time = float(fast[key]["median_elapsed_seconds"])
             slow_time = float(slow[key]["median_elapsed_seconds"])
-            assert round(fast_time, 1) == timing_rows[4 + dimension_index][scenario_index]
-            assert round(slow_time, 1) == timing_rows[6 + dimension_index][scenario_index]
+            assert round(fast_time, 1) == timing_rows[elapsed_blocks["fast"] + dimension_index][scenario_index]
+            assert round(slow_time, 1) == timing_rows[elapsed_blocks["slow"] + dimension_index][scenario_index]
             assert round(slow_time / fast_time) == timing_rows[8 + dimension_index][scenario_index]
 
     cells = check_real_data(tables)

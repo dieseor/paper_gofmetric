@@ -9,7 +9,7 @@ if (anyNA(c(radius, factor)) || !is.finite(radius) || !is.finite(factor) ||
 }
 
 source("scripts/gaussian_process_s1_visualization.R")
-saved <- readRDS("output/convergence/gaussian_process/s1/limit_gaussian_s1_exact_kappa2_angles16_t200_tdomain_result.rds")
+saved <- readRDS("paper/artifacts/s1/figure1_plot_input.rds")
 if (radius >= 1 + saved$ray_extension) {
   stop("The circle radius must be smaller than the fixed outer ray radius (", 1 + saved$ray_extension, ").")
 }

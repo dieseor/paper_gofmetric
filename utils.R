@@ -6,7 +6,7 @@ if (!requireNamespace("gofmetric", quietly = TRUE)) {
 # Retain the dependency attachment expected by historical research scripts.
 suppressPackageStartupMessages(
   for (research_pkg in c("parallel", "movMF", "sphunif", "pracma", "rotasym",
-                         "mvtnorm", "gbutils", "ggplot2")) {
+                         "mvtnorm", "ggplot2")) {
     library(research_pkg, character.only = TRUE)
   }
 )

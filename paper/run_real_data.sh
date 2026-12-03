@@ -32,20 +32,16 @@ run() {
 run sunspots Rscript real_data/sunspots/run_sunspots_cycle23_joint_time_space_gof.R \
   --input_csv=real_data/sunspots/output/sunspots_cycle23_s2_all.csv \
   --statistics=ks,cvm \
-  --hemisphere_regression=shared \
   --start_date=1996-08-06 \
   --end_date=2008-11-28 \
-  --n_sample_centers=all \
   --B=1000 \
   --derivative_mc_size=10000 \
   --n_cores=3 \
   --observed_profile_n_cores=3 \
-  --center_seed=20260711 \
   --dequantization_seed=20260712 \
   --derivative_mc_seed=20260713 \
   --bootstrap_seed=20260714 \
   --time_quad_n=64 \
-  --allow_boundary_fast=true \
   --output_dir="$OUT/sunspots"
 
 # 5. Risø wind: the two windows in the table.
@@ -83,107 +79,10 @@ writeLines(capture.output(sessionInfo()), file.path(out, "sessionInfo.txt"))
 
 # 6. Compositions: the eight datasets in the table. Their positions in the
 # original list of 29 are kept so each dataset keeps its seed.
-export OUT_COMPOSITIONS="$OUT/compositions"
-run compositions Rscript -e '
-expressions <- parse(file = "scripts/run_logistic_gaussian_paper_defaults_mc.R")
-runner_env <- new.env(parent = .GlobalEnv)
-for (expr in expressions[-length(expressions)]) eval(expr, envir = runner_env)
-
-fn <- function(name) get(name, envir = runner_env, inherits = TRUE)
-all_items <- get("paper_datasets", envir = runner_env)
-active <- c(
-  "Activity31", "ArcticLake", "ClamEast", "HouseholdExp",
-  "PogoJump", "Sediments", "WhiteCells_microscopic", "Yatquat_panel"
-)
-indices <- match(active, all_items$dataset)
-if (anyNA(indices) || anyDuplicated(indices)) stop("Invalid active-dataset selection.")
-
-out <- Sys.getenv("OUT_COMPOSITIONS")
-dir.create(out, recursive = TRUE, showWarnings = FALSE)
-settings <- list(
-  output_dir = out,
-  B = 1000L,
-  derivative_mc_size = 10000L,
-  n_cores = 3L,
-  seed = 20260803L
-)
-
-saveRDS(
-  list(
-    datasets = all_items[indices, , drop = FALSE],
-    original_row_indices = indices,
-    settings = settings,
-    fixed_control = list(
-      derivative_method = "score_mc",
-      mvnormal_quadform_method = "auto",
-      fast_multiplier_backend = "cpp",
-      fast_multiplier_cpp_kernel = "contiguous_double",
-      fast_multiplier_fuse_ks_cvm = TRUE,
-      fast_multiplier_cache_corrections = "auto",
-      compute_auxiliary_diagnostics = FALSE
-    ),
-    created_at = Sys.time(),
-    R_version = R.version.string
-  ),
-  file.path(out, "run_manifest.rds")
-)
-
-rows <- vector("list", length(indices))
-for (j in seq_along(indices)) {
-  i <- indices[[j]]
-  item <- all_items[i, , drop = FALSE]
-  dataset_seed <- as.integer(settings$seed + 100L * (i - 1L))
-  derivative_seed <- as.integer(settings$seed + 50000L + i)
-  prepared <- fn("prepare_composition_dataset")(item$source_dataset)
-  if (!identical(prepared$status, "ok")) stop(sprintf("Could not prepare %s.", item$source_dataset))
-
-  result <- fn("run_logistic_gaussian_screening")(
-    dataset_name = item$source_dataset,
-    B = settings$B,
-    max_centers = prepared$n,
-    bootstrap_mode = "composite_multiplier",
-    seed = dataset_seed,
-    alpha = 0.05,
-    ridge = 1e-8,
-    n_cores = settings$n_cores,
-    bootstrap_method = "fast_multiplier",
-    bootstrap_keep = list(
-      observed_process = FALSE,
-      bootstrap_statistics = TRUE,
-      bootstrap_thetas = FALSE
-    ),
-    compute_auxiliary_diagnostics = FALSE,
-    control = list(
-      derivative_method = "score_mc",
-      derivative_mc_size = settings$derivative_mc_size,
-      derivative_mc_seed = derivative_seed,
-      mvnormal_quadform_method = "auto",
-      fast_multiplier_backend = "cpp",
-      fast_multiplier_cpp_kernel = "contiguous_double",
-      fast_multiplier_fuse_ks_cvm = TRUE,
-      fast_multiplier_cache_corrections = "auto"
-    ),
-    omega_grid_type = "sample_points",
-    t_grid_type = "sample_distances",
-    make_plots = FALSE,
-    save_outputs = TRUE,
-    output_dir = settings$output_dir,
-    run_seed_sensitivity = FALSE,
-    verbose = TRUE
-  )
-
-  fn("validate_result")(
-    result, item, settings, dataset_seed, derivative_seed,
-    expected_n = prepared$n
-  )
-  rows[[j]] <- fn("result_row")(result, item, dataset_seed, derivative_seed)
-  utils::write.csv(
-    do.call(rbind, rows[seq_len(j)]),
-    file.path(out, "ks_cvm_pvalues.csv"),
-    row.names = FALSE
-  )
-}
-'
+run compositions Rscript scripts/run_logistic_gaussian_paper_defaults_mc.R \
+  --datasets=Activity31,ArcticLake,ClamEast,HouseholdExp,PogoJump,Sediments,WhiteCells_microscopic,Yatquat_panel \
+  --B=1000 --derivative_mc_size=10000 --n_cores=3 --seed=20260803 \
+  --output_dir="$OUT/compositions"
 
 # 7. Comets: joint C2 and SC tests with Nderiv = 10000.
 run comets_joint Rscript scripts/run_paper_comets_joint_score_mc.R \
