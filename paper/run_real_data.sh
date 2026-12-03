@@ -48,28 +48,6 @@ run sunspots Rscript real_data/sunspots/run_sunspots_cycle23_joint_time_space_go
   --allow_boundary_fast=true \
   --output_dir="$OUT/sunspots"
 
-# 4. Comets: uniform-beta mixture, short and long periods.
-export OUT_UNIFORM_BETA="$OUT/comets/uniform_beta"
-run comets_uniform_beta Rscript -e '
-source("scripts/run_comets_rotational_mixtures_short_long.R")
-run_comets_mixtures_short_long(
-  output_root = Sys.getenv("OUT_UNIFORM_BETA"),
-  datasets = c("short", "long"),
-  models = c("uniform_beta_mixture"),
-  B = 1000L,
-  statistics = c("ks", "cvm"),
-  n_cores = 3L,
-  seed = 20260710L,
-  bootstrap_method = "fast_multiplier",
-  distance_type = "geodesic",
-  control_uniform = list(
-    uniform_beta_mixture_profile_method = "legendre",
-    uniform_beta_mixture_quad_n = 100L,
-    uniform_beta_mixture_optim_control = list(maxit = 350L, reltol = 1e-9)
-  )
-)
-'
-
 # 5. Risø wind: the two windows in the table.
 export OUT_WIND="$OUT/wind"
 run wind Rscript -e '
@@ -212,7 +190,7 @@ run comets_joint Rscript scripts/run_paper_comets_joint_score_mc.R \
   --B=1000 --n_cores=3 \
   --output_dir="$OUT/comets/joint"
 
-# 8. Comets: uniform-beta mixture with the joint kernel.
+# 8. Comets: published joint uniform-beta tests with direct re-estimation.
 run comets_uniform_beta_joint Rscript scripts/run_comets_uniform_beta_joint_kernel.R \
   --B=1000 --n_cores=2 \
   --output_root="$OUT/comets/uniform_beta_joint"

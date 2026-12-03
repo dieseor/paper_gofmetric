@@ -630,6 +630,35 @@ cov_vmf_s1_simple_exact <- function(omega_grid,
 
   cov_matrix
 }
+vmf_s2_projected_density <- function(u, omega, mu, kappa, log = FALSE) {
+  omega <- as.numeric(omega)
+  mu <- as.numeric(mu)
+  if (length(omega) != 3 || length(mu) != 3) {
+    stop("`omega` and `mu` must both have length 3 for S^2 projected densities.")
+  }
+  omega <- omega / sqrt(sum(omega^2))
+  mu <- mu / sqrt(sum(mu^2))
+
+  u <- as.numeric(u)
+  out <- rep(if (log) -Inf else 0, length(u))
+  valid <- u >= -1 & u <= 1
+  if (!any(valid)) {
+    return(out)
+  }
+
+  m1 <- sum(mu * omega)
+  m1 <- pmin(pmax(m1, -1), 1)
+  radial_sq <- pmax(0, 1 - u[valid]^2)
+  tangential_sq <- max(0, 1 - m1^2)
+  lambda <- kappa * sqrt(radial_sq * tangential_sq)
+
+  log_density <- rotasym::c_vMF(p = 3, kappa = kappa, log = TRUE) +
+    kappa * m1 * u[valid] -
+    rotasym::c_vMF(p = 2, kappa = lambda, log = TRUE)
+
+  out[valid] <- if (log) log_density else exp(log_density)
+  out
+}
 joint_probability_vmf_s2_simple_integral <- function(omega1,
                                                      t1,
                                                      omega2,
@@ -762,23 +791,9 @@ cov_vmf_s2_simple_integral <- function(omega_grid,
   n_t <- length(t_grid)
   n_total <- n_omega * n_t
 
-  F_matrix <- t(vapply(seq_len(n_omega), function(i) {
-    distance_profile_vmf_s2_integral(
-      omega = omega_grid[i, ],
-      mu = mu,
-      kappa = kappa,
-      t_values = t_grid,
-      distance_type = distance_type,
-      rel.tol = rel.tol_outer,
-      abs.tol = abs.tol_outer,
-      subdivisions = subdivisions_outer
-    )
-  }, numeric(n_t)))
-  F_vec <- as.vector(F_matrix)
-
   omega_idx_vec <- ((0:(n_total - 1)) %% n_omega) + 1
   t_idx_vec <- ((0:(n_total - 1)) %/% n_omega) + 1
-  cov_matrix <- matrix(0, nrow = n_total, ncol = n_total)
+  joint <- matrix(0, nrow = n_total, ncol = n_total)
 
   for (i in seq_len(n_total)) {
     omega1 <- omega_grid[omega_idx_vec[i], ]
@@ -800,13 +815,14 @@ cov_vmf_s2_simple_integral <- function(omega_grid,
         subdivisions_inner = subdivisions_inner,
         tol = tol
       )
-      cov_value <- joint_prob - F_vec[i] * F_vec[j]
-      cov_matrix[i, j] <- cov_value
-      cov_matrix[j, i] <- cov_value
+      joint[i, j] <- joint_prob
+      joint[j, i] <- joint_prob
     }
   }
 
-  cov_matrix
+  # Each diagonal entry is the probability of one cap intersected with itself.
+  profiles <- diag(joint)
+  joint - tcrossprod(profiles)
 }
 compute_conditional_expectation_vmf <- function(omega, t, mu, kappa,
                                                distance_type, mc_samples) {

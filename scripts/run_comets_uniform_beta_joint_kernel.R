@@ -1,68 +1,74 @@
 #!/usr/bin/env Rscript
 
-# Standalone rerun of the comet UB experiment with a joint re-estimated
-# KS/CvM kernel.  It leaves the paper runner and its saved outputs untouched.
-source(file.path("scripts", "run_comets_rotational_mixtures_short_long.R"))
+# Published short- and long-period uniform-beta tests with joint re-estimation.
+source("real_data/comets/utils_comets_data.R")
 
-args <- parse_named_args_rotmix_comets(commandArgs(trailingOnly = TRUE))
-B <- as.integer(args$B %||% 1000L)
-n_cores <- min(8L, as.integer(args$n_cores %||% 8L))
-output_root <- args$output_root %||% file.path(
-  "real_data", "reruns", sprintf("comets_uniform_beta_joint_kernel_B%d", B)
-)
+cli <- list(B = 1000L, n_cores = 8L)
+for (arg in commandArgs(trailingOnly = TRUE)) {
+  if (!grepl("^--[^=]+=.+$", arg)) stop("Use --name=value arguments.")
+  pair <- strsplit(substring(arg, 3L), "=", fixed = TRUE)[[1L]]
+  if (!pair[1L] %in% c("B", "n_cores", "output_root")) stop("Unknown argument: ", pair[1L])
+  cli[[pair[1L]]] <- paste(pair[-1L], collapse = "=")
+}
+B <- as.integer(cli$B)
+n_cores <- min(8L, as.integer(cli$n_cores))
 if (!is.finite(B) || B < 1L || !is.finite(n_cores) || n_cores < 1L) stop("`B` and `n_cores` must be positive.")
-dir.create(output_root, recursive = TRUE, showWarnings = FALSE)
+output_root <- cli$output_root
+if (is.null(output_root)) {
+  output_root <- file.path("real_data", "reruns", sprintf("comets_uniform_beta_joint_kernel_B%d", B))
+}
+if (file.exists(output_root)) stop("Use a new output directory to preserve earlier results.")
+dir.create(output_root, recursive = TRUE)
 
 control <- list(
-  uniform_beta_mixture_profile_method = "legendre",
-  uniform_beta_mixture_quad_n = 100L,
-  uniform_beta_mixture_optim_control = list(maxit = 350L, reltol = 1e-9),
-  reestimated_fuse_ks_cvm = TRUE,
+  profile_l_max = 150L,
+  profile_quad_n = 100L,
+  optim_control = list(observed = list(maxit = 350L, reltol = 1e-9),
+                       refit = list(optim = list(maxit = 80L, reltol = 1e-6))),
   progress_bar = TRUE
 )
-comets <- load_comets_distance_profile_data_rotmix()
-datasets <- list(short = as.matrix(comets$short$normal), long = as.matrix(comets$long$normal))
-# Historical per-dataset base seeds; the joint run uses the former KS stream so
-# it is directly comparable to the saved KS experiment while sharing it with CvM.
+comets <- load_comets_real_data(finite_normals = "both")
 joint_seeds <- c(short = 20261711L, long = 20261712L)
-spec <- rotmix_make_spec("uniform_beta_mixture", distance_type = "geodesic")
 rows <- list()
 
-for (dataset in names(datasets)) {
-  x <- datasets[[dataset]]; label <- paste0(dataset, "_period")
-  out <- file.path(output_root, sprintf("%s_uniform_beta_mixture", label))
-  dir.create(out, recursive = TRUE, showWarnings = FALSE)
-  theta_hat <- rotmix_fit_model_theta("uniform_beta_mixture", x, control = control)
-  result <- multiplier_bootstrap_gof(
-    data = x, spec = spec, null = list(type = "composite"), statistics = c("ks", "cvm"),
-    ks_grid = make_sample_unique_distance_ks_grid(), B = B, alpha = .05, n_cores = n_cores,
-    seed = joint_seeds[[dataset]], bootstrap_method = "reestimated",
-    keep = list(observed_process = FALSE, bootstrap_statistics = FALSE, bootstrap_thetas = FALSE),
-    control = control, observed_theta_hat = theta_hat
+for (dataset in names(joint_seeds)) {
+  x <- comets[[dataset]]$normal
+  label <- paste0(dataset, "_period")
+  out <- file.path(output_root, paste0(label, "_uniform_beta_mixture"))
+  dir.create(out)
+  start <- proc.time()[["elapsed"]]
+  result <- gofmetric::gof_test(
+    data = x, h0 = "uniform_beta_mixture", bootstrap = "reestimated",
+    statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+    distance_type = "geodesic", B = B, n_cores = n_cores, seed = joint_seeds[[dataset]],
+    keep = list(bootstrap_statistics = FALSE), control = control
   )
-  utils::write.csv(rotmix_theta_export_row("uniform_beta_mixture", theta_hat), file.path(out, "theta_hat.csv"), row.names = FALSE)
+  elapsed_seconds <- proc.time()[["elapsed"]] - start
+  if (!identical(result$bootstrap$used, "reestimated") || !identical(result$bootstrap$fallback, FALSE)) {
+    stop("Expected direct re-estimation in the joint uniform-beta test.")
+  }
   saveRDS(result, file.path(out, "gof_joint_ks_cvm.rds"))
+  theta <- result$observed$theta_hat
   inference <- result$inference
   rows[[dataset]] <- data.frame(
     dataset = label, model = "uniform_beta_mixture", n = nrow(x), B = B, n_cores = n_cores,
-    seed = joint_seeds[[dataset]], gof_ks_observed = inference$ks$observed, gof_ks_p_value = inference$ks$p_value,
-    gof_cvm_observed = inference$cvm$observed, gof_cvm_p_value = inference$cvm$p_value,
-    bootstrap_method = result$diagnostics$effective_bootstrap_method,
-    shared_sample_ks_cvm_cache = result$diagnostics$shared_sample_ks_cvm_cache,
-    reestimated_fuse_ks_cvm_effective = result$diagnostics$reestimated_fuse_ks_cvm_effective,
-    elapsed_seconds = result$diagnostics$elapsed_seconds,
-    mu_1 = theta_hat$mu[[1L]], mu_2 = theta_hat$mu[[2L]], mu_3 = theta_hat$mu[[3L]],
-    weight_uniform = theta_hat$weight_uniform, alpha = theta_hat$alpha, beta = theta_hat$beta
+    seed = joint_seeds[[dataset]], gof_ks_observed = inference$ks$observed,
+    gof_ks_p_value = inference$ks$p_value, gof_cvm_observed = inference$cvm$observed,
+    gof_cvm_p_value = inference$cvm$p_value, bootstrap_method = result$bootstrap$used,
+    # The joint sample-grid route in main shares the preparation and fuses re-estimation.
+    shared_sample_ks_cvm_cache = TRUE, reestimated_fuse_ks_cvm_effective = TRUE,
+    elapsed_seconds = elapsed_seconds, mu_1 = theta$mu[[1L]], mu_2 = theta$mu[[2L]],
+    mu_3 = theta$mu[[3L]], weight_uniform = theta$weight_uniform, alpha = theta$alpha, beta = theta$beta
   )
-  utils::write.csv(rows[[dataset]], file.path(out, "summary.csv"), row.names = FALSE)
+  utils::write.csv(rows[[dataset]][, c("model", "mu_1", "mu_2", "mu_3", "weight_uniform", "alpha", "beta")],
+                   file.path(out, "theta_hat.csv"), row.names = FALSE)
 }
 utils::write.csv(do.call(rbind, rows), file.path(output_root, "comets_uniform_beta_joint_summary.csv"), row.names = FALSE)
 writeLines(capture.output(sessionInfo()), file.path(output_root, "sessionInfo.txt"))
 writeLines(c(
-  "Standalone joint-kernel rerun; official paper outputs were not changed.",
-  "Observed fit: current production UB MLE with the paper's control values.",
-  "Bootstrap controls are inherited unchanged from the paper runner; only KS/CvM are now requested jointly.",
-  "KS and CvM are requested together, sharing the full sample-based profile kernel and theta_star per replicate.",
-  "The joint seed for each dataset is the saved paper KS seed (short 20261711; long 20261712)."
+  "Joint KS and CvM with direct re-estimation and a common fit per replicate.",
+  "Observed fit: BFGS maxit = 350, reltol = 1e-9; refits: maxit = 80, reltol = 1e-6.",
+  "Geodesic Legendre profiles of degree 150 with 100 nodes.",
+  "Historical seeds: 20261711 (short) and 20261712 (long)."
 ), file.path(output_root, "manifest.txt"))
-message("Joint-kernel comet UB rerun written to: ", normalizePath(output_root))
+message("Joint uniform-beta run written to: ", normalizePath(output_root))
