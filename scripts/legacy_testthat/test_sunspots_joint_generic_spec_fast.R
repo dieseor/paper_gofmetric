@@ -87,7 +87,7 @@ joint_generic_fixture <- function(hemisphere_regression = "asymmetric",
 
 test_that("joint generic spec matches custom MLE, distances, observed stats and bootstrap stats (asymmetric)", {
   fixture <- joint_generic_fixture(hemisphere_regression = "asymmetric")
-  spec <- make_sunspots_joint_time_space_spec(hemisphere_regression = "asymmetric")
+  spec <- make_spherical_time_mixture_spec(hemisphere_regression = "asymmetric")
 
   fit_spec <- spec$fit_theta(
     data = fixture$data,
@@ -154,7 +154,7 @@ test_that("joint generic spec matches custom MLE, distances, observed stats and 
 
 test_that("joint generic spec works for shared and errors explicitly on boundary fast-invalid fit", {
   fixture_shared <- joint_generic_fixture(hemisphere_regression = "shared")
-  spec_shared <- make_sunspots_joint_time_space_spec(hemisphere_regression = "shared")
+  spec_shared <- make_spherical_time_mixture_spec(hemisphere_regression = "shared")
   z_shared <- cbind(fixture_shared$data$x, fixture_shared$data$s)
 
   result_shared <- multiplier_bootstrap_gof(

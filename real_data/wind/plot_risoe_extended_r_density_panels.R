@@ -234,6 +234,8 @@ plot_density_panel <- function(object, estimator, fill_max, show_legend,
 
 run_extended_density_panels <- function(output_dir = paper_output_dir,
                                         cases_dir = NULL) {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
   if (is.null(cases_dir)) {

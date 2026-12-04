@@ -307,8 +307,6 @@ run_restricted_spiked_covariance_alternatives <- function(
     stop("Outer restricted-spiked parallelism requires a Unix platform.")
   }
 
-  source(file.path("utils.R"),
-         local = environment())
   design <- make_restricted_spiked_design(
     mean_config, dimensions, n_values, beta_values, M
   )
@@ -412,7 +410,7 @@ run_restricted_spiked_covariance_alternatives <- function(
         }
       )
       fitted <- result$observed$theta_hat
-      score <- restricted_spiked_normal_score_matrix(x, fitted)
+      score <- gofmetric:::restricted_spiked_normal_score_matrix(x, fitted)
       eig <- eigen(fitted$Sigma, symmetric = TRUE, only.values = TRUE)$values
       diagnostics <- result$diagnostics
       bootstrap <- result$bootstrap

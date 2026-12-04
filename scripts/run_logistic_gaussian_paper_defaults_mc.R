@@ -13,7 +13,8 @@ resolve_path <- function(...) {
   hit[[1L]]
 }
 
-source(resolve_path("real_data", "logistic_gaussian", "utils_logistic_gaussian_screening.R"))
+source(resolve_path("real_data", "logistic_gaussian", "composition_data.R"))
+source(resolve_path("scripts", "gofmetric_revision.R"))
 
 parse_args <- function(args) {
   settings <- list(
@@ -44,28 +45,6 @@ parse_args <- function(args) {
   }
   settings
 }
-
-paper_datasets <- data.frame(
-  dataset = c(
-    "Aar_oxides", "ArcticLake", "Boxite", "ClamEast", "ClamWest",
-    "HouseholdExp", "Metabolites", "Sediments", "SerumProtein", "SkyeAFM",
-    "Activity10", "Activity31", "AnimalVegetation", "Bayesite", "Coxite",
-    "DiagnosticProb", "Firework", "Hongite", "Hydrochem", "juraset",
-    "Kongite", "PogoJump", "ShiftOperators", "Supervisor",
-    "WhiteCells_microscopic", "WhiteCells_image", "Yatquat_preference",
-    "Yatquat_panel", "SkyeLavas"
-  ),
-  source_dataset = c(
-    "Aar_oxides", "ArcticLake", "Boxite", "ClamEast", "ClamWest",
-    "HouseholdExp", "Metabolites", "Sediments", "SerumProtein", "SkyeAFM",
-    "Activity10", "Activity31", "AnimalVegetation", "Bayesite", "Coxite",
-    "DiagnosticProb", "Firework", "Hongite", "Hydrochem", "juraset",
-    "Kongite", "PogoJump", "ShiftOperators", "Supervisor",
-    "WhiteCells_microscopic", "WhiteCells_image", "Yatquat_preference",
-    "Yatquat_panel", "SkyeLavasAitchison32"
-  ),
-  stringsAsFactors = FALSE
-)
 
 paper_composition_control <- function(size, derivative_seed) {
   list(derivative_method = "score_mc", derivative_mc_size = size,
@@ -125,49 +104,73 @@ composition_result_row <- function(result, item, prepared, settings,
   )
 }
 
-main <- function() {
-  settings <- parse_args(commandArgs(trailingOnly = TRUE))
-  selected <- if (identical(settings$datasets, "all")) paper_datasets$dataset else {
+main <- function(args = commandArgs(trailingOnly = TRUE)) {
+  settings <- parse_args(args)
+  selected <- if (identical(settings$datasets, "all")) paper_composition_datasets$dataset else {
     strsplit(settings$datasets, ",", fixed = TRUE)[[1L]]
   }
-  indices <- match(selected, paper_datasets$dataset)
+  indices <- match(selected, paper_composition_datasets$dataset)
   if (anyNA(indices) || anyDuplicated(indices) || !length(indices)) {
     stop("Unknown or duplicated compositional dataset.")
   }
-  dir.create(settings$output_dir, recursive = TRUE, showWarnings = FALSE)
-  saveRDS(
-    list(datasets = paper_datasets[indices, , drop = FALSE],
-         original_row_indices = indices, settings = settings,
-         gofmetric_version = as.character(utils::packageVersion("gofmetric")),
-         created_at = Sys.time(), R_version = R.version.string),
-    file.path(settings$output_dir, "run_manifest.rds")
-  )
-  rows <- vector("list", length(indices))
-  for (j in seq_along(indices)) {
-    i <- indices[[j]]
-    item <- paper_datasets[i, , drop = FALSE]
+  revision <- gofmetric_revision()
+  manifest_path <- file.path(settings$output_dir, "run_manifest.rds")
+  previous <- if (file.exists(manifest_path)) readRDS(manifest_path)
+  if (!is.null(previous$gofmetric_revision) && !identical(previous$gofmetric_revision, revision)) {
+    stop("Existing run uses a different gofmetric build. Use a new output directory.")
+  }
+
+  inputs <- lapply(indices, function(i) {
+    item <- paper_composition_datasets[i, , drop = FALSE]
     dataset_seed <- as.integer(settings$seed + 100L * (i - 1L))
     derivative_seed <- as.integer(settings$seed + 50000L + i)
     prepared <- prepare_composition_dataset(item$source_dataset)
     if (!identical(prepared$status, "ok")) stop(sprintf("Could not prepare %s.", item$source_dataset))
     result_path <- file.path(settings$output_dir,
                              sprintf("%s_results.rds", slugify_dataset_name(item$source_dataset)))
-    message(sprintf("[%d/%d] %s", j, length(indices), item$dataset))
+    checkpoint <- NULL
     if (file.exists(result_path)) {
       checkpoint <- readRDS(result_path)
       if (!identical(checkpoint$data, prepared$X_closed) ||
           !identical(checkpoint$B, settings$B) ||
-          !identical(checkpoint$seed, dataset_seed)) {
+          !identical(checkpoint$seed, dataset_seed) ||
+          (!is.null(checkpoint$gofmetric_revision) &&
+           !identical(checkpoint$gofmetric_revision, revision))) {
         stop(sprintf("Incompatible checkpoint for %s. Use a new output directory.", item$dataset))
       }
-      result <- checkpoint$result
-    } else {
-      result <- paper_composition_test(prepared, settings, dataset_seed, derivative_seed)
+      composition_result_row(checkpoint$result, item, prepared, settings,
+                             dataset_seed, derivative_seed)
     }
-    rows[[j]] <- composition_result_row(result, item, prepared, settings, dataset_seed, derivative_seed)
-    if (!file.exists(result_path)) {
-      saveRDS(list(data = prepared$X_closed, B = settings$B, seed = dataset_seed,
-                   result = result), result_path)
+    list(item = item, prepared = prepared, path = result_path, checkpoint = checkpoint,
+         dataset_seed = dataset_seed, derivative_seed = derivative_seed)
+  })
+
+  legacy <- Filter(function(input) {
+    !is.null(input$checkpoint) && is.null(input$checkpoint$gofmetric_revision)
+  }, inputs)
+  unverified <- vapply(legacy, function(input) basename(input$path), character(1))
+
+  dir.create(settings$output_dir, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(
+    list(datasets = paper_composition_datasets[indices, , drop = FALSE],
+         original_row_indices = indices, settings = settings,
+         gofmetric_version = revision$version, gofmetric_revision = revision,
+         checkpoints_without_package_identity = unverified,
+         created_at = Sys.time(), R_version = R.version.string),
+    manifest_path
+  )
+  rows <- vector("list", length(inputs))
+  for (j in seq_along(inputs)) {
+    input <- inputs[[j]]
+    message(sprintf("[%d/%d] %s", j, length(inputs), input$item$dataset))
+    result <- if (is.null(input$checkpoint)) {
+      paper_composition_test(input$prepared, settings, input$dataset_seed, input$derivative_seed)
+    } else input$checkpoint$result
+    rows[[j]] <- composition_result_row(result, input$item, input$prepared, settings,
+                                        input$dataset_seed, input$derivative_seed)
+    if (is.null(input$checkpoint)) {
+      saveRDS(list(data = input$prepared$X_closed, B = settings$B, seed = input$dataset_seed,
+                   result = result, gofmetric_revision = revision), input$path)
     }
     utils::write.csv(do.call(rbind, rows[seq_len(j)]),
                      file.path(settings$output_dir, "ks_cvm_pvalues.csv"), row.names = FALSE)

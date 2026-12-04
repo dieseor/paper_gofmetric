@@ -21,7 +21,7 @@ Sys.setenv(
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
-source(file.path("real_data", "logistic_gaussian", "utils_logistic_gaussian_screening.R"))
+source(file.path("real_data", "logistic_gaussian", "composition_data.R"))
 
 parse_arguments <- function(args) {
   settings <- list(
@@ -52,36 +52,16 @@ parse_arguments <- function(args) {
   settings
 }
 
-datasets <- data.frame(
-  dataset = c(
-    "Aar_oxides", "ArcticLake", "Boxite", "ClamEast", "ClamWest",
-    "HouseholdExp", "Metabolites", "Sediments", "SerumProtein", "SkyeAFM",
-    "Activity10", "Activity31", "AnimalVegetation", "Bayesite", "Coxite",
-    "DiagnosticProb", "Firework", "Hongite", "Hydrochem", "juraset",
-    "Kongite", "PogoJump", "ShiftOperators", "Supervisor",
-    "WhiteCells_microscopic", "WhiteCells_image", "Yatquat_preference",
-    "Yatquat_panel", "SkyeLavas"
-  ),
-  expected_n = c(
+datasets <- paper_composition_datasets
+datasets$expected_n <- c(
     87L, 39L, 25L, 20L, 20L, 40L, 67L, 21L, 36L, 23L,
     20L, 20L, 100L, 21L, 25L, 30L, 81L, 25L, 485L, 359L,
     25L, 28L, 27L, 18L, 30L, 30L, 40L, 40L, 32L
-  ),
-  source_dataset = c(
-    "Aar_oxides", "ArcticLake", "Boxite", "ClamEast", "ClamWest",
-    "HouseholdExp", "Metabolites", "Sediments", "SerumProtein", "SkyeAFM",
-    "Activity10", "Activity31", "AnimalVegetation", "Bayesite", "Coxite",
-    "DiagnosticProb", "Firework", "Hongite", "Hydrochem", "juraset",
-    "Kongite", "PogoJump", "ShiftOperators", "Supervisor",
-    "WhiteCells_microscopic", "WhiteCells_image", "Yatquat_preference",
-    "Yatquat_panel", "SkyeLavasAitchison32"
-  ),
-  expected_D = c(
+)
+datasets$expected_D <- c(
     10L, 3L, 5L, 6L, 6L, 4L, 3L, 3L, 4L, 3L,
     6L, 6L, 4L, 4L, 5L, 3L, 5L, 5L, 14L, 7L,
     5L, 3L, 4L, 4L, 3L, 3L, 3L, 3L, 10L
-  ),
-  stringsAsFactors = FALSE
 )
 
 paper_datasets <- c(
@@ -131,7 +111,7 @@ main <- function() {
   if (.Platform$OS.type == "windows") stop("This runner requires macOS or Linux for parallel::mclapply().")
   settings <- parse_arguments(commandArgs(trailingOnly = TRUE))
   available_cores <- parallel::detectCores(logical = TRUE)
-  if (is.na(available_cores) || available_cores < settings$cores) {
+  if (settings$cores > 1L && (is.na(available_cores) || available_cores < settings$cores)) {
     stop(sprintf("Requested %d cores, but only %s are available.", settings$cores, available_cores))
   }
   selected <- switch(settings$datasets,
@@ -181,4 +161,4 @@ main <- function() {
   message(sprintf("Wrote %d HZ p-values to %s", nrow(output), path))
 }
 
-main()
+if (sys.nframe() == 0L) main()

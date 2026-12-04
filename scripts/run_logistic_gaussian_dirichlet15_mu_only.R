@@ -92,7 +92,7 @@ generate_lg_dirichlet15_mu_sample <- function(scenario, n, d, beta,
     stop("Invalid sample-generation settings.")
   }
 
-  x <- rlogistic_gaussian_simplex(
+  x <- gofmetric:::rlogistic_gaussian_simplex(
     n = n,
     mu_ilr = rep.int(0, d),
     Sigma_ilr = diag(d)
@@ -265,7 +265,6 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
     ))
   }
 
-  source(file.path("utils.R"), local = environment())
   design <- lg_dirichlet15_mu_design(dimensions, n_values, beta_values, scenarios, M)
   manifest <- unique(design[c("scenario", "d", "n", "beta", "design_id")])
   manifest <- transform(
@@ -373,11 +372,11 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
             )
           )
         } else {
-          multiplier_bootstrap_logistic_gaussian_sigma_shape(
+          gofmetric:::multiplier_bootstrap_logistic_gaussian_sigma_shape(
             data = x,
             null = list(type = "composite"),
             statistics = c("ks", "cvm"),
-            ks_grid = make_sample_unique_distance_ks_grid(),
+            ks_grid = gofmetric:::make_sample_unique_distance_ks_grid(),
             B = B,
             alpha = 0.05,
             n_cores = 1L,
@@ -414,7 +413,7 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
 
       theta_hat <- fit$observed$theta_hat
       if (identical(base$scenario, "dirichlet15")) {
-        z <- logistic_gaussian_ilr_matrix(x)
+        z <- gofmetric:::logistic_gaussian_ilr_matrix(x)
         score <- sweep(z, 2L, theta_hat$mu_ilr, FUN = "-")
         sigma_hat <- 1
       } else {

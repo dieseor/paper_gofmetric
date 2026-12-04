@@ -61,7 +61,7 @@ test_that(
     )
 
     z <- cbind(simulated$x, simulated$s)
-    spec <- make_sunspots_joint_time_space_spec("asymmetric")
+    spec <- make_spherical_time_mixture_spec("asymmetric")
     normalized <- spec_normalize_data(spec, z, control)
     distances <- spec$distance_matrix(z, z, control)
     sorted_distances <- sort_distance_matrix_rows(

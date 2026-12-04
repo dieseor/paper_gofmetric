@@ -568,7 +568,7 @@ sunspots_joint_profile_block <- function(radii, rho, center_s, time_nodes,
     return(sunspots_joint_profile_block_r(radii, rho, center_s, time_nodes, time_weights, coefficients))
   }
   with_distance_profile_backend("cpp", distance_profile_cpp_call(
-    "cpp_sunspots_joint_profile_block",
+    "cpp_spherical_time_profile_block",
     as.matrix(radii), as.numeric(rho), as.numeric(center_s), as.numeric(time_nodes),
     as.numeric(time_weights), as.matrix(coefficients)
   ))
@@ -598,7 +598,7 @@ sunspots_joint_profile_block_sorted <- function(
   with_distance_profile_backend(
     "cpp",
     distance_profile_cpp_call(
-      "cpp_sunspots_joint_profile_block_sorted",
+      "cpp_spherical_time_profile_block_sorted",
       as.matrix(radii),
       as.numeric(rho),
       as.numeric(center_s),

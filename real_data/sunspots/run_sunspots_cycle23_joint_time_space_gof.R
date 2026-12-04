@@ -15,7 +15,6 @@ sunspots_joint_module_path <- resolve_sunspots_joint_runner_path(
   "real_data", "sunspots", "sunspots_cycle23_joint_time_space.R"
 )
 source(sunspots_joint_module_path)
-source(resolve_sunspots_joint_runner_path("utils.R"))
 
 sunspots_joint_summary_row <- function(statistic_name, inference, fit, diagnostics,
                                        data, settings, elapsed) {
@@ -101,12 +100,12 @@ run_sunspots_cycle23_joint_time_space_gof <- function(
     input_csv = input_csv, start_date = start_date, end_date = end_date,
     dequantization_seed = dequantization_seed
   )
-  data <- sunspots_joint_validate_data(
+  data <- gofmetric:::spherical_time_validate_data(
     as.matrix(retained[, c("x1", "x2", "x3")]), retained$s
   )
 
   result <- gofmetric::gof_test(
-    cbind(data$x, data$s), "sunspots_joint_time_space",
+    cbind(data$x, data$s), "spherical_time_mixture",
     statistics = statistics, B = B, n_cores = n_cores, seed = bootstrap_seed,
     control = list(
       time_quad_n = time_quad_n, profile_l_max = settings$profile_l_max,

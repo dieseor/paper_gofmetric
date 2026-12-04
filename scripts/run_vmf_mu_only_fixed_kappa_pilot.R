@@ -193,7 +193,7 @@ run_vmf_mu_only_fixed_kappa_pilot <- function(
       !is.finite(B) || B < 1L || !is.finite(checkpoint_results) || checkpoint_results < 1L) {
     stop("`M`, `B`, `cores`, and `checkpoint_results` must be positive integers.", call. = FALSE)
   }
-  ensure_distance_profile_cpp_loaded()
+  gofmetric:::ensure_distance_profile_cpp_loaded()
   design <- vmf_mu_only_fixed_kappa_design(kappa_values, dimensions, n_values, beta_values)
   jobs <- merge(design, data.frame(rep = seq_len(M)), by = NULL)
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)

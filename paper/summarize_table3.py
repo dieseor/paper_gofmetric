@@ -7,6 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 METHODS = {"fast": "fast_multiplier", "slow": "reestimated"}
+DESIGN = {(f"S{scenario}", d) for scenario in range(1, 9) for d in (2, 5)}
 
 
 def main(method, source, destination):
@@ -19,14 +20,18 @@ def main(method, source, destination):
                 rep = int(row["rep"])
                 # Two re-estimated replications failed and were rerun on their
                 # own; only successful runs are kept.
+                if key not in DESIGN or int(row["n"]) != 100 or float(row["beta"]) != 0:
+                    raise ValueError(f"Unexpected Table 3 design: {path}, {key}, {rep}")
                 if row["status"] != "ok":
                     continue
                 if row["effective_bootstrap_method"] != expected_method:
                     raise ValueError(f"Unexpected bootstrap method: {path}, {rep}")
+                if any(row[field] not in {"TRUE", "FALSE"} for field in ("ks_reject", "cvm_reject")):
+                    raise ValueError(f"Invalid rejection flag: {path}, {key}, {rep}")
                 if rep in groups[key]:
                     raise ValueError(f"Duplicate replication {key}, {rep}: {path}")
                 groups[key][rep] = row
-    if len(groups) != 16 or any(set(rows) != set(range(1, 1001)) for rows in groups.values()):
+    if set(groups) != DESIGN or any(set(rows) != set(range(1, 1001)) for rows in groups.values()):
         raise ValueError("Expected 16 complete groups of 1,000 replications")
     fields = ["scenario", "d", "n", "beta", "ks_rejection_percent",
               "cvm_rejection_percent", "median_elapsed_seconds", "source"]

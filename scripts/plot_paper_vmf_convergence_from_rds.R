@@ -155,7 +155,7 @@ for (path in rds_paths) {
 
 utils::write.csv(
   data.frame(n = as.integer(names(adjustments)), bandwidth_adjust = unname(adjustments)),
-  file.path(output_dir, "bandwidth_adjustments.csv"),
+  file.path(output_dir, paste0("bandwidth_adjustments_", h0, ".csv")),
   row.names = FALSE
 )
-message("Created 12 PNG files in: ", normalizePath(output_dir))
+message("Created ", 2L * length(rds_paths), " PNG files in: ", normalizePath(output_dir))

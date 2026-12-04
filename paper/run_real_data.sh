@@ -9,7 +9,6 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-git rev-parse --is-inside-work-tree >/dev/null
 
 # Avoid hidden BLAS/OpenMP parallelism.
 export OMP_NUM_THREADS=1
@@ -19,6 +18,8 @@ export VECLIB_MAXIMUM_THREADS=1
 
 RUN_TAG="paper_main_realdata_B1000_3cores_$(date +%Y%m%d_%H%M%S)"
 OUT="real_data/reruns/${RUN_TAG}"
+mkdir -p "$OUT"
+Rscript scripts/gofmetric_revision.R "$OUT/gofmetric-package.rds"
 mkdir -p "$OUT/logs"
 
 run() {

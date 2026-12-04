@@ -8,7 +8,7 @@ resolve_simplex_contour_root <- function() {
       candidate,
       "real_data",
       "logistic_gaussian",
-      "utils_logistic_gaussian_screening.R"
+      "composition_data.R"
     )
     if (file.exists(utils_path)) {
       return(normalizePath(candidate, mustWork = TRUE))
@@ -16,7 +16,7 @@ resolve_simplex_contour_root <- function() {
   }
 
   stop(
-    "Could not locate the project root containing real_data/logistic_gaussian/utils_logistic_gaussian_screening.R.",
+    "Could not locate the project root containing real_data/logistic_gaussian/composition_data.R.",
     call. = FALSE
   )
 }
@@ -185,7 +185,7 @@ run_simplex_contours <- function(args = commandArgs(trailingOnly = TRUE)) {
     root_dir,
     "real_data",
     "logistic_gaussian",
-    "utils_logistic_gaussian_screening.R"
+    "composition_data.R"
   ))
 
   parsed_args <- parse_simplex_contour_args(args)

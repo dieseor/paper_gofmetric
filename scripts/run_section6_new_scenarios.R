@@ -9,7 +9,6 @@
 
 Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
 
-source("utils.R")
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
@@ -306,14 +305,14 @@ generate_section6_sample <- function(design_row) {
         sum(choose_alt), mean = -0.5 * e1, sigma = section6_sigma(d, "minus")
       )
     }
-    return(logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
+    return(gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
   }
 
   if (identical(scenario, "lg_2_t3")) {
     choose_alt <- stats::runif(n) < beta
     z <- matrix(stats::rnorm(n * d), nrow = n, ncol = d)
     if (any(choose_alt)) z[choose_alt, ] <- r_standardized_multivariate_t(sum(choose_alt), d)
-    return(logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
+    return(gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
   }
 
   if (identical(scenario, "lg_1_mixture_transverse")) {
@@ -325,7 +324,7 @@ generate_section6_sample <- function(design_row) {
         sum(choose_alt), mean = -0.5 * direction, sigma = section6_sigma_transverse(d, "minus")
       )
     }
-    return(logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
+    return(gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
   }
 
   if (identical(scenario, "vmf_1_antipodal")) {
@@ -348,9 +347,9 @@ generate_section6_sample <- function(design_row) {
     mu0 <- c(sqrt(2), section6_e(d))
     mu1 <- c(sqrt(2), section6_e(d, index = 2L))
     choose_alt <- stats::runif(n) < beta / 2
-    x <- rhvmf_polar(n, mu = mu0, kappa = d)
+    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = d)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
+      x[choose_alt, ] <- gofmetric:::rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
     }
     return(x)
   }
@@ -359,9 +358,9 @@ generate_section6_sample <- function(design_row) {
     mu0 <- c(sqrt(2), section6_e(d))
     tangent <- section6_e(d, index = 2L)
     choose_alt <- stats::runif(n) < beta
-    x <- rhvmf_polar(n, mu = mu0, kappa = 1.5 * d)
+    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = 1.5 * d)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- rhvmf_angular_mixture(
+      x[choose_alt, ] <- gofmetric:::rhvmf_angular_mixture(
         sum(choose_alt), mu = mu0, kappa = 1.5 * d,
         delta = pi / 5, tangent = tangent
       )
@@ -377,9 +376,9 @@ generate_section6_sample <- function(design_row) {
       spatial_scale * section6_e(d, index = 2L)
     )
     choose_alt <- stats::runif(n) < beta / 2
-    x <- rhvmf_polar(n, mu = mu0, kappa = d)
+    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = d)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
+      x[choose_alt, ] <- gofmetric:::rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
     }
     return(x)
   }
@@ -400,9 +399,9 @@ generate_section6_sample <- function(design_row) {
     )
     mu1 <- section6_hvmf_radial_mu1(d, c_shift)
     choose_alt <- stats::runif(n) < beta / 2
-    x <- rhvmf_polar(n, mu = mu0, kappa = d)
+    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = d)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
+      x[choose_alt, ] <- gofmetric:::rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
     }
     return(x)
   }
@@ -412,9 +411,9 @@ generate_section6_sample <- function(design_row) {
     tangent <- section6_e(d, index = 2L)
     kappa <- 2 * sqrt(d)
     choose_alt <- stats::runif(n) < beta
-    x <- rhvmf_polar(n, mu = mu0, kappa = kappa)
+    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = kappa)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- rhvmf_angular_mixture(
+      x[choose_alt, ] <- gofmetric:::rhvmf_angular_mixture(
         sum(choose_alt), mu = mu0, kappa = kappa,
         delta = pi / 5, tangent = tangent
       )
@@ -482,7 +481,7 @@ run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed = NUL
     data = x,
     null = list(type = "composite"),
     statistics = c("ks", "cvm"),
-    ks_grid = make_sample_unique_distance_ks_grid(),
+    ks_grid = gofmetric:::make_sample_unique_distance_ks_grid(),
     B = as.integer(B),
     alpha = 0.05,
     n_cores = as.integer(n_cores),
@@ -496,13 +495,13 @@ run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed = NUL
     distance_profile_backend = "r"
   )
   if (identical(family, "normal")) {
-    return(do.call(multiplier_bootstrap_mvnormal, c(common, list(
+    return(do.call(gofmetric:::multiplier_bootstrap_mvnormal, c(common, list(
       unknown_param = "both", fast_multiplier_backend = "cpp", fuse_ks_cvm = TRUE,
       cache_block_corrections = "auto"
     ))))
   }
   if (identical(family, "lg")) {
-    return(do.call(multiplier_bootstrap_logistic_gaussian, c(common, list(unknown_param = "both"))))
+    return(do.call(gofmetric:::multiplier_bootstrap_logistic_gaussian, c(common, list(unknown_param = "both"))))
   }
   stop(sprintf("Unsupported family '%s'.", family))
 }
@@ -1018,7 +1017,7 @@ run_section6_family <- function(family,
   if (!is.finite(checkpoint_results) || checkpoint_results < 1L) {
     stop("`checkpoint_results` must be a positive integer.")
   }
-  ensure_distance_profile_cpp_loaded()
+  gofmetric:::ensure_distance_profile_cpp_loaded()
 
   design <- make_section6_design(family, dimensions, n_values, beta_values, scenarios = scenarios)
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)

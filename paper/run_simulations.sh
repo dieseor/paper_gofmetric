@@ -27,6 +27,8 @@ campaign() {
   shift 3
   case " $SCENARIOS " in *" $scenario "*) ;; *) return 0 ;; esac
   printf '\n===== scenario %s: %s =====\n' "$scenario" "$output_dir"
+  mkdir -p "$output_dir"
+  Rscript scripts/gofmetric_revision.R "$output_dir/gofmetric-package.rds"
   Rscript "$script" "$@" --cores="$CORES" --output_dir="$output_dir"
 }
 

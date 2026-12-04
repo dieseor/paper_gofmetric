@@ -89,7 +89,7 @@ r_t_logistic_ilr <- function(n, d, nu = 4, standardized = TRUE) {
     delta = rep.int(0, d),
     type = "shifted"
   )
-  logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L)
+  gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L)
 }
 
 r_t_logistic_ar1 <- function(n, d, rho, nu = 4, standardized = TRUE) {
@@ -98,7 +98,7 @@ r_t_logistic_ar1 <- function(n, d, rho, nu = 4, standardized = TRUE) {
   }
   if (nu <= 2) stop("`nu` must exceed 2.")
 
-  target_covariance <- logistic_gaussian_ar1_covariance(d, rho)
+  target_covariance <- gofmetric:::logistic_gaussian_ar1_covariance(d, rho)
   scale <- if (isTRUE(standardized)) {
     ((nu - 2) / nu) * target_covariance
   } else {
@@ -113,7 +113,7 @@ r_t_logistic_ar1 <- function(n, d, rho, nu = 4, standardized = TRUE) {
     type = "shifted"
   )
 
-  logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L)
+  gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L)
 }
 
 r_maphosa_dirichlet <- function(n, d, concentration_multiplier = 1) {
@@ -140,7 +140,7 @@ generate_lg_sigma_shape_sample <- function(scenario, n, d, beta, nu = 4,
   }
 
   x <- if (identical(scenario, "t4")) {
-    rlogistic_gaussian_ar1(
+    gofmetric:::rlogistic_gaussian_ar1(
       n = n,
       mu_ilr = rep.int(0, d),
       rho = t_ar1_rho
@@ -336,8 +336,6 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
     ))
   }
 
-  source(file.path("utils.R"), local = environment())
-  source(file.path("utils.R"), local = environment())
   design <- lg_sigma_shape_design(dimensions, n_values, beta_values, scenarios, M)
   manifest <- unique(design[c("scenario", "d", "n", "beta", "design_id")])
   manifest <- transform(
@@ -460,11 +458,11 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
             )
           )
         } else {
-          multiplier_bootstrap_logistic_gaussian_sigma_shape(
+          gofmetric:::multiplier_bootstrap_logistic_gaussian_sigma_shape(
             data = x,
             null = list(type = "composite"),
             statistics = c("ks", "cvm"),
-            ks_grid = make_sample_unique_distance_ks_grid(),
+            ks_grid = gofmetric:::make_sample_unique_distance_ks_grid(),
             B = B,
             alpha = 0.05,
             n_cores = 1L,
@@ -501,7 +499,7 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
 
       theta_hat <- fit$observed$theta_hat
       if (identical(base$scenario, "t4")) {
-        score <- logistic_gaussian_ar1_score_matrix(x, theta_hat)
+        score <- gofmetric:::logistic_gaussian_ar1_score_matrix(x, theta_hat)
         sigma_hat <- NA_real_
         rho_hat <- theta_hat$rho
       } else {

@@ -55,7 +55,7 @@ sorted_cpp_fixture <- function(n = 16L, seed = 20260805L) {
     )
   )
   z <- cbind(simulated$x, simulated$s)
-  spec <- make_sunspots_joint_time_space_spec("asymmetric")
+  spec <- make_spherical_time_mixture_spec("asymmetric")
   distances <- spec$distance_matrix(z, z, control)
   sorted_distances <- sort_distance_matrix_rows(
     distances
@@ -178,9 +178,9 @@ test_that("parallel lightweight observed statistics equal serial statistics", {
 
 test_that("joint sunspots specs are certified for the generic C++ backend", {
   expect_true(distance_profile_cpp_supports_spec(
-    make_sunspots_joint_time_space_spec("asymmetric")$name
+    make_spherical_time_mixture_spec("asymmetric")$name
   ))
   expect_true(distance_profile_cpp_supports_spec(
-    make_sunspots_joint_time_space_spec("shared")$name
+    make_spherical_time_mixture_spec("shared")$name
   ))
 })
