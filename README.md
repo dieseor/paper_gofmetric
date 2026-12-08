@@ -4,19 +4,13 @@ Reproduction material for [*Goodness-of-fit for distributions on metric spaces*]
 
 ## Environment
 
-Run the commands below from the repository root. The archived environment uses R 4.4.2 and the CRAN packages recorded in `renv.lock`. Restore those packages with `Rscript -e 'renv::restore()'`. The shell launchers use Bash or POSIX sh, Python 3 handles the table checks, and STIX Two Math provides the labels used in the vMF figures. The production commands and the BHEP launcher were tested on macOS and use Unix-style parallelism. A local R source build also needs an R-compatible C++ toolchain.
+Run the commands below from the repository root. The archived environment uses R 4.4.2. Restore the package versions in `renv.lock`, including rotasym 1.2.0 and gofmetric 1.0.0, with `Rscript -e 'renv::restore()'`. The shell launchers use Bash or POSIX sh, Python 3 handles the table checks, and STIX Two Math provides the labels used in the vMF figures. The production commands and the BHEP launcher were tested on macOS and use Unix-style parallelism. A local R source build also needs an R-compatible C++ toolchain.
 
-Install gofmetric 1.0.0 from its pinned main commit into the restored library:
-
-```sh
-Rscript -e 'remotes::install_github("dieseor/gofmetric@d869b3817bf2aff3bfd8b28e7fc6e8d781f1c593", upgrade = "never")'
-```
-
-The historical lock remains the source for dependencies. New production runs record the package commit when installation metadata provides it and fingerprints of the installed R and native code.
+The lockfile pins gofmetric to `d869b3817bf2aff3bfd8b28e7fc6e8d781f1c593`. Restoring it requires read access to the gofmetric repository while it is private. Record the replica commit, the gofmetric commit and `sessionInfo()` with each rerun. New production runs record the package commit when installation metadata provides it and fingerprints of the installed R and native code.
 
 ## Recover the published results
 
-The CSV summaries for the simulations, timing comparison and four applications are in [paper/artifacts/tables](paper/artifacts/tables). The [artifact manifest](paper/artifacts/manifest.tsv) gives their sources and SHA-256 hashes. The timing batches contain 1,000 successful rows for each of the 16 designs and each method. To rebuild both summaries in a separate directory:
+The CSV summaries for the simulations, timing comparison and four applications are in [paper/artifacts/tables](paper/artifacts/tables). The [artifact manifest](paper/artifacts/manifest.tsv) gives their sources and SHA-256 hashes. The [uniform–beta comets table](paper/artifacts/tables/comets_ub.csv) contains the validated December results. The timing batches contain 1,000 successful rows for each of the 16 designs and each method. To rebuild both summaries in a separate directory:
 
 ```sh
 mkdir -p paper/rendered
