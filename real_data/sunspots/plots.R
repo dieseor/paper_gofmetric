@@ -17,8 +17,58 @@ resolve_spherical_hdr_band_path <- function(...) {
 }
 
 source(resolve_spherical_hdr_band_path(
-  "scripts", "plot_comets_uniform_beta_spherical_contours.R"
-))
+  "real_data", "sunspots", "plot_helpers.R"
+), local = TRUE)
+
+sunspots_component_log_axis_density <- function(z, c_value, nu) {
+  z <- as.numeric(z)
+  nu <- as.numeric(nu)
+  if (length(z) != length(nu)) {
+    stop("`z` and `nu` must have the same length.")
+  }
+  log_norm <- gofmetric:::small_circle_log_norm_constant(kappa = c_value, nu = nu)
+  -log(2) - log_norm - c_value * (z - nu)^2
+}
+
+sunspots_joint_parametric_conditional_density <- function(x, center_s, theta_hat) {
+  x <- gofmetric:::jp_normalize_unit_matrix(x, arg_name = "`x`", min_ncol = 3L)
+  u <- rep(as.numeric(center_s), nrow(x))
+  nu <- theta_hat$a + theta_hat$b * u
+  z <- pmin(pmax(x[, 3L], -1), 1)
+  log_north <- sunspots_component_log_axis_density(z, theta_hat$c, nu)
+  log_south <- sunspots_component_log_axis_density(-z, theta_hat$c, nu)
+  exp(-log(2 * pi) + gofmetric:::rotational_logsumexp2(
+    log(0.5) + log_north, log(0.5) + log_south
+  ))
+}
+
+sunspots_joint_load_window_plot_inputs <- function(source_dir) {
+  retained <- utils::read.csv(
+    file.path(source_dir, "cycle23_joint_time_space_retained_data.csv")
+  )
+  if (!all(c("x1", "x2", "x3", "s") %in% names(retained))) {
+    stop("Retained data CSV is missing one of x1, x2, x3, s.")
+  }
+  mle <- utils::read.csv(file.path(source_dir, "cycle23_joint_time_space_mle.csv"))
+  fields <- c("a_N", "b_N", "a_S", "b_S", "c")
+  if (nrow(mle) != 1L || !all(fields %in% names(mle))) {
+    stop("The fit CSV must contain one row of spatial parameters.")
+  }
+  values <- vapply(mle[fields], as.numeric, numeric(1L))
+  if (any(!is.finite(values)) ||
+      ("hemisphere_regression" %in% names(mle) &&
+       !identical(mle$hemisphere_regression, "shared")) ||
+      values[["a_N"]] != values[["a_S"]] || values[["b_N"]] != values[["b_S"]]) {
+    stop("The fit CSV must specify a shared hemisphere regression.")
+  }
+  a <- values[["a_N"]]
+  b <- values[["b_N"]]
+  c <- values[["c"]]
+  if (b >= 0 || a + b <= 1e-6 || a >= 1 - 1e-6 || c < 1e-8 || c > 1e6) {
+    stop("The fit CSV contains parameters outside the admissible interval.")
+  }
+  list(retained = retained, theta_hat = list(a = a, b = b, c = c))
+}
 
 spherical_hdr_band_validate <- function(levels, alphas, rear_factor) {
   levels <- sort(unique(as.numeric(levels)))
@@ -158,10 +208,7 @@ spherical_hdr_band_render_one <- function(
 }
 
 run_sunspot_parametric_hdr_bands <- function(
-    source_dir = file.path(
-      "real_data", "sunspots", "output",
-      "cycle23_joint_spatial_window_parametric_shared_centered_daily"
-    ),
+    source_dir = file.path("paper", "artifacts", "sunspots"),
     output_dir = file.path(source_dir, "individual_spheres_hdr_bands"),
     levels = c(0.25, 0.50, 0.75),
     base_color = c("#E2E6BD", "#EEAB65", "#8E063B"),
@@ -176,25 +223,10 @@ run_sunspot_parametric_hdr_bands <- function(
   levels <- style$levels
   alphas <- style$alphas
   rear_factor <- style$rear_factor
-  metadata <- utils::read.csv(
-    file.path(source_dir, "cycle23_joint_spatial_window_metadata.csv"),
-    stringsAsFactors = FALSE
-  )
-  if (nrow(metadata) != 1L) {
-    stop("The active sunspot plotting metadata are malformed.")
-  }
-  loaded <- sunspots_joint_load_window_plot_inputs(
-    input_csv = metadata$input_csv[[1L]],
-    start_date = metadata$start_date[[1L]],
-    end_date = metadata$end_date_exclusive[[1L]],
-    dequantization_seed = metadata$dequantization_seed[[1L]],
-    hemisphere_regression = metadata$hemisphere_regression[[1L]],
-    control = list(),
-    from_joint_output_dir = metadata$from_joint_output_dir[[1L]]
-  )
+  loaded <- sunspots_joint_load_window_plot_inputs(source_dir)
   retained <- loaded$retained
-  theta_hat <- loaded$fit$theta_hat
-  x <- jp_normalize_unit_matrix(
+  theta_hat <- loaded$theta_hat
+  x <- gofmetric:::jp_normalize_unit_matrix(
     as.matrix(retained[, c("x1", "x2", "x3")]),
     arg_name = "`retained`", min_ncol = 3L
   )
@@ -278,7 +310,7 @@ run_sunspot_parametric_hdr_bands <- function(
   )
   utils::write.csv(data.frame(
     source_dir = source_dir,
-    source_fit = metadata$from_joint_output_dir[[1L]],
+    source_fit = source_dir,
     hdr_probability_contents = paste(levels, collapse = ","),
     interpretation = "nested parametric highest-density regions",
     band_alpha_outer_to_inner = paste(alphas, collapse = ","),
@@ -298,117 +330,4 @@ run_sunspot_parametric_hdr_bands <- function(
   invisible(list(pdf = pdf_paths, png = png_paths))
 }
 
-run_comet_parametric_hdr_bands <- function(
-    fit_root = file.path(
-      "real_data", "reruns", "paper_main_realdata_B1000_3cores_20260831_113532",
-      "comets", "uniform_beta"
-    ),
-    output_dir = file.path(
-      "real_data", "comets", "mixture", "uniform_beta_spherical_hdr_bands"
-    ),
-    levels = c(0.25, 0.50, 0.75),
-    base_color = c("#E2E6BD", "#EEAB65", "#8E063B"),
-    alphas = rep(1, 3),
-    rear_factor = 0.35,
-    back_alpha = 0.18,
-    view_theta = 35,
-    view_phi = 18,
-    n_pixels = 701L) {
-  style <- spherical_hdr_band_validate(levels, alphas, rear_factor)
-  levels <- style$levels
-  alphas <- style$alphas
-  rear_factor <- style$rear_factor
-  parameter_paths <- list(
-    short = file.path(fit_root, "01_short_period_uniform_beta_mixture", "theta_hat.csv"),
-    long = file.path(fit_root, "02_long_period_uniform_beta_mixture", "theta_hat.csv")
-  )
-  thetas <- lapply(parameter_paths, comets_ub_read_theta)
-  comet_data <- load_comets_real_data(finite_normals = "both")
-  samples <- list(
-    short = as.matrix(comet_data$short$normal),
-    long = as.matrix(comet_data$long$normal)
-  )
-  camera <- sunspots_joint_sphere_camera(theta = view_theta, phi = view_phi)
-  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-  threshold_rows <- list()
-  pdf_paths <- png_paths <- character(length(samples))
-  names(pdf_paths) <- names(png_paths) <- names(samples)
-
-  for (dataset in names(samples)) {
-    theta <- thetas[[dataset]]
-    hdr <- do.call(rbind, lapply(
-      levels, comets_ub_hdr_boundaries_one, theta = theta
-    ))
-    thresholds <- vapply(
-      levels,
-      function(level) unique(hdr$density_threshold[hdr$probability == level]),
-      numeric(1L)
-    )
-    threshold_rows[[dataset]] <- data.frame(
-      dataset = paste0(dataset, "_period"),
-      probability = levels,
-      density_threshold = thresholds,
-      probability_content = vapply(
-        levels,
-        function(level) unique(hdr$probability_content[hdr$probability == level]),
-        numeric(1L)
-      ),
-      stringsAsFactors = FALSE
-    )
-    density_fun <- local({
-      theta_i <- theta
-      function(x_eval) uniform_beta_mixture_density_y(
-        (drop(x_eval %*% theta_i$mu) + 1) / 2,
-        theta_i$weight_uniform, theta_i$alpha, theta_i$beta
-      ) / (4 * pi)
-    })
-    pdf_paths[[dataset]] <- file.path(
-      output_dir,
-      sprintf("comets_uniform_beta_%s_period_hdr_bands.pdf", dataset)
-    )
-    png_paths[[dataset]] <- sub("[.]pdf$", ".png", pdf_paths[[dataset]])
-    spherical_hdr_band_render_one(
-      samples[[dataset]], density_fun, thresholds, camera,
-      pdf_paths[[dataset]], "pdf", base_color, alphas,
-      rear_factor, back_alpha, n_pixels
-    )
-    spherical_hdr_band_render_one(
-      samples[[dataset]], density_fun, thresholds, camera,
-      png_paths[[dataset]], "png", base_color, alphas,
-      rear_factor, back_alpha, n_pixels
-    )
-  }
-  utils::write.csv(
-    do.call(rbind, threshold_rows),
-    file.path(output_dir, "hdr_band_thresholds.csv"), row.names = FALSE
-  )
-  utils::write.csv(data.frame(
-    fit_root = fit_root,
-    parameter_files = paste(unlist(parameter_paths), collapse = " | "),
-    hdr_probability_contents = paste(levels, collapse = ","),
-    interpretation = "nested parametric highest-density regions",
-    band_alpha_outer_to_inner = paste(alphas, collapse = ","),
-    rear_surface_alpha_factor = rear_factor,
-    base_color = paste(base_color, collapse = ","),
-    boundary_lines = "none",
-    view_theta = view_theta,
-    view_phi = view_phi,
-    back_alpha = back_alpha,
-    n_pixels = as.integer(n_pixels),
-    style_reference = "ks filled.contour idea adapted to S2",
-    stringsAsFactors = FALSE
-  ), file.path(output_dir, "plot_metadata.csv"), row.names = FALSE)
-  writeLines(capture.output(sessionInfo()), file.path(output_dir, "sessionInfo.txt"))
-  invisible(list(pdf = pdf_paths, png = png_paths))
-}
-
-run_all_spherical_parametric_hdr_bands <- function() {
-  list(
-    sunspots = run_sunspot_parametric_hdr_bands(),
-    comets = run_comet_parametric_hdr_bands()
-  )
-}
-
-if (sys.nframe() == 0L) {
-  run_all_spherical_parametric_hdr_bands()
-}
+if (sys.nframe() == 0L) run_sunspot_parametric_hdr_bands()

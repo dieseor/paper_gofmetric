@@ -23,11 +23,11 @@ def candidate(path):
     if "vmf" in name and "grid10x10" in name:
         return "scripts/plot_paper_vmf_convergence_from_rds.R"
     if name.startswith("cycle23_joint_spatial_window"):
-        return "scripts/plot_spherical_parametric_hdr_bands.R"
+        return "real_data/sunspots/plots.R"
     if name.startswith("risoe_"):
-        return "real_data/wind/plot_risoe_extended_r_density_panels.R"
+        return "real_data/wind/plots.R"
     if name.endswith("simplex_logistic_gaussian_contours.pdf"):
-        return "scripts/run_sediments_simplex_contours.R"
+        return "real_data/logistic_gaussian/plots.R"
     if name.startswith("sc_vs_fmgp"):
         return "real_data/sunspots/correlacion_FMGP_p_values.r"
     return ""

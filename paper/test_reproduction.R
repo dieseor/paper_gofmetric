@@ -1,6 +1,6 @@
 # Small checks of the data and settings used in the paper. Run from the repository root.
 solar <- new.env()
-sys.source("real_data/sunspots/run_sunspots_cycle23_joint_time_space_gof.R", solar)
+sys.source("real_data/sunspots/gof.R", solar)
 run <- solar$run_sunspots_cycle23_joint_time_space_gof
 args <- formals(run)
 stopifnot(identical(as.list(args)[c("dequantization_seed", "derivative_mc_seed", "bootstrap_seed")],
@@ -13,7 +13,7 @@ input <- prepare_solar(
 stopifnot(nrow(input) == 5373L, all(input$s > 0 & input$s < 1))
 
 wind <- new.env()
-sys.source("real_data/wind/run_risoe_mjj77_plot_and_ndj_screening_mu_hat.R", wind)
+sys.source("real_data/wind/gof.R", wind)
 counts <- vapply(wind$make_configs(), function(config) {
   # Each window has its own date and quality exclusions.
   wind$build_case_data(wind$load_paper_wind_samples(), config)$n_valid
@@ -30,7 +30,7 @@ for (name in c("ArcticLake", "Sediments", "PogoJump", "WhiteCells_microscopic", 
 cat("Paper data and solar seed checks passed.\n")
 
 runner <- new.env()
-sys.source("scripts/run_logistic_gaussian_paper_defaults_mc.R", runner)
+sys.source("real_data/logistic_gaussian/gof.R", runner)
 out <- tempfile("composition-checkpoint-")
 dir.create(out)
 tryCatch({

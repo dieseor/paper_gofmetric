@@ -1,63 +1,20 @@
 #!/usr/bin/env Rscript
 
-# Separate, publication-ready density panels in the original r=s/mean(s)
-# coordinate for the November--December--January and May--June--July start4
-# samples at 77 m.
-#
-# The November--December--January KDEs use the manual bandwidths from
-# plot_risoe_nov_dec_jan_start4_r_density_contours_manual_bw.R.
-# The May--June--July KDE uses the bandwidth selected by the existing LCV code.
-#
-# All four panels share axes, HDR levels, point styling, dimensions, and
-# typography with plot_risoe_paper_r_density_panels.R. The two
-# November--December--January panels share one density scale, while the two
-# May--June--July panels share a second density scale. Each scale is shown to
-# the right of the corresponding nonparametric panel: November--December--
-# January and May--June--July, both at 77 m.
-
-script_argument <- commandArgs(trailingOnly = FALSE)
-script_argument <- script_argument[grepl("^--file=", script_argument)]
-if (length(script_argument) != 1L) {
-  stop("Run this file with Rscript.", call. = FALSE)
+# Published HvMF and reflected product KDE panels for the two 77 m samples.
+repo_root <- if (sys.nframe() == 0L) {
+  script_path <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  normalizePath(file.path(dirname(script_path), "..", ".."), mustWork = TRUE)
+} else {
+  normalizePath(getwd(), mustWork = TRUE)
 }
-script_path <- normalizePath(
-  sub("^--file=", "", script_argument),
-  winslash = "/",
-  mustWork = TRUE
-)
-repo_root <- normalizePath(
-  file.path(dirname(script_path), "..", ".."),
-  winslash = "/",
-  mustWork = TRUE
-)
-setwd(repo_root)
-
-# Load the functions used to construct the two November--December--January
-# samples and the common HvMF/KDE density machinery.
-source(file.path(
-  repo_root,
-  "real_data", "wind",
-  "plot_risoe_nov_dec_jan_start4_r_density_contours.R"
-))
-
-# Preserve the cross-year constructor before loading the May--June--July file.
-build_nov_dec_jan_case <- build_cross_year_case
-nov_dec_jan_days <- cross_year_days
-
-# Load the exact May--June--July sample constructor.
-source(file.path(
-  repo_root,
-  "real_data", "wind",
-  "plot_risoe_may_jun_jul_77m_start4_r_density_contours.R"
-))
+if (sys.nframe() == 0L) setwd(repo_root)
+source(file.path(repo_root, "real_data", "wind", "data.R"), local = TRUE)
+source(file.path(repo_root, "real_data", "wind", "density.R"), local = TRUE)
 
 paper_output_dir <- Sys.getenv("PAPER_IMG_DIR", file.path("output", "paper_figures"))
 
-# These are the manual bandwidths used in
-# plot_risoe_nov_dec_jan_start4_r_density_contours_manual_bw.R.
-manual_bandwidths <- list(
-  `77` = c(h_r = 0.30, kappa_theta = 1.50)
-)
+# November–December–January uses the manual bandwidths.
+manual_bandwidths <- list(`77` = c(h_r = 0.30, kappa_theta = 1.50))
 
 make_density_object <- function(case, bandwidths, n_theta = 241L,
                                 n_r = 181L) {
@@ -266,7 +223,6 @@ run_extended_density_panels <- function(output_dir = paper_output_dir,
   }
 
   # The May--June--July bandwidth is selected by the original LCV routine.
-  plot_height_m <<- 77L
   may_jun_jul_bandwidths <- select_r_bandwidths(
     cases$may_jun_jul_77m_start4$r,
     cases$may_jun_jul_77m_start4$theta
@@ -316,8 +272,6 @@ run_extended_density_panels <- function(output_dir = paper_output_dir,
         may_jun_jul_fill_max
       }
 
-      # Same axis-title layout as plot_risoe_paper_r_density_panels.R:
-      # y title on the first dataset, x title on the middle dataset.
       show_x_title <- dataset_id == "nov_dec_jan_77m_start4"
       show_y_title <- dataset_id == "nov_dec_jan_77m_start4"
 

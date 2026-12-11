@@ -21,7 +21,7 @@ Sys.setenv(
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
-source(file.path("real_data", "logistic_gaussian", "composition_data.R"))
+source(file.path("real_data", "logistic_gaussian", "composition_data.R"), local = TRUE)
 
 parse_arguments <- function(args) {
   settings <- list(

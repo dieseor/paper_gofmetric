@@ -8,19 +8,15 @@
 # - No imputation; duplicated daily selections are rejected.
 #
 # Run from any directory, for example:
-#   B=5000 Rscript real_data/wind/run_risoe_mjj77_plot_and_ndj_screening_mu_hat.R
+#   B=5000 Rscript real_data/wind/gof.R
 
-script_argument <- commandArgs(trailingOnly = FALSE)
-script_argument <- script_argument[grepl("^--file=", script_argument)]
-if (length(script_argument) == 1L) {
-  script_path <- normalizePath(sub("^--file=", "", script_argument), winslash = "/", mustWork = TRUE)
-  repo_root <- normalizePath(file.path(dirname(script_path), "..", ".."), winslash = "/", mustWork = TRUE)
-} else if (length(script_argument) == 0L) {
-  repo_root <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+repo_root <- if (sys.nframe() == 0L) {
+  script_path <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  normalizePath(file.path(dirname(script_path), "..", ".."), mustWork = TRUE)
 } else {
-  stop("More than one --file argument was supplied.", call. = FALSE)
+  normalizePath(getwd(), mustWork = TRUE)
 }
-setwd(repo_root)
+if (sys.nframe() == 0L) setwd(repo_root)
 
 read_positive_integer <- function(name, default) {
   value <- suppressWarnings(as.integer(Sys.getenv(name, unset = as.character(default))))
@@ -364,7 +360,7 @@ run_screening_two_windows <- function(
     NULL
   }
 
-  source(file.path(repo_root, "real_data", "wind", "run_risoe_125m_screening_ks_cvm.R"), local = TRUE)
+  source(file.path(repo_root, "real_data", "wind", "data.R"), local = TRUE)
   selected_df <- select_noon_all_months(load_risoe_concurrent(input_nc, fixed_tz = "UTC"), fixed_tz = "UTC")
 
   cat("Paper wind-data rule: years 1996-2004, noon-nearest on days 4,8,12,16,20,24,28, no imputation.\n")
