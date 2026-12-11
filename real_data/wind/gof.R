@@ -172,7 +172,6 @@ run_case <- function(selected_df, config, B, n_cores, seed) {
 
   assert_requested_fast_implementation(result)
   fit <- result$observed$theta_hat
-  d <- result$diagnostics
 
   common <- data.frame(
     case_id = config$case_id,
@@ -207,9 +206,6 @@ run_case <- function(selected_df, config, B, n_cores, seed) {
     bootstrap_method_effective = "fast_multiplier",
     derivative_method_requested = "quadrature",
     distance_profile_backend_requested = "r",
-    # The validated joint FAST path in main requires fusion and fixes the C++ kernel.
-    fast_multiplier_cpp_kernel_effective = "contiguous_double",
-    fast_multiplier_fuse_ks_cvm_effective = TRUE,
     fallback_to_reestimated = result$bootstrap$fallback,
     elapsed_seconds = as.numeric(difftime(Sys.time(), started, units = "secs")),
     status = "ok",
@@ -256,12 +252,7 @@ make_error_case_result <- function(config, B, n_cores, seed, message) {
     bootstrap_method_requested = "fast_multiplier",
     bootstrap_method_effective = NA_character_,
     derivative_method_requested = "quadrature",
-    derivative_method_effective = NA_character_,
     distance_profile_backend_requested = "r",
-    distance_profile_backend_effective = NA_character_,
-    fast_multiplier_backend_effective = NA_character_,
-    fast_multiplier_cpp_kernel_effective = NA_character_,
-    fast_multiplier_fuse_ks_cvm_effective = NA,
     fallback_to_reestimated = NA,
     elapsed_seconds = NA_real_,
     status = "error",
@@ -355,7 +346,13 @@ run_screening_two_windows <- function(
   summary_path <- file.path(output_dir, sprintf("risoe_fast_mjj_ndj_77m_start4_1996_2004_b%d_summary.csv", B))
 
   results <- if (file.exists(checkpoint_path)) {
-    utils::read.csv(checkpoint_path, stringsAsFactors = FALSE, check.names = FALSE)
+    saved <- utils::read.csv(checkpoint_path, stringsAsFactors = FALSE, check.names = FALSE)
+    retired <- c(
+      "derivative_method_effective", "distance_profile_backend_effective",
+      "fast_multiplier_backend_effective", "fast_multiplier_cpp_kernel_effective",
+      "fast_multiplier_fuse_ks_cvm_effective"
+    )
+    saved[setdiff(names(saved), retired)]
   } else {
     NULL
   }
