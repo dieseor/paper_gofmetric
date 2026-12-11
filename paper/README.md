@@ -26,7 +26,7 @@ Both methods read the same [seed manifest](artifacts/table3/fast_seed_manifest.c
 
 ## Inputs and limits
 
-- Section 6 campaigns are long. Use the same directory, settings and gofmetric build when resuming. The archive records settings and rates for the 27 S1–S4 campaigns without raw batches. The provenance audit verified raw S5–S8 batches. Where the historical build is unknown, refer to the archived results and configuration.
+- Section 6 campaigns are long. The launcher creates a fresh directory under `simulation_results/` by default. To resume, set `OUTPUT_ROOT` to the directory printed by the launcher and keep the same settings and gofmetric build. The archive records settings and rates for the 27 S1–S4 campaigns without raw batches. The provenance audit verified raw S5–S8 batches. Where the historical build is unknown, refer to the archived results and configuration.
 - The six application steps write under a timestamped `real_data/reruns/` directory. The cycle-23 data come from `rotasym` and the comets from `sphunif`. Composition data come from `compositions` and BHEP also requires `mnt`. Risø uses two saved samples. Repeating their selection requires DTU's original `real_data/wind/risoe_m_all.nc`.
 - The published Figure 1 PNGs retain editorial settings absent from the reduced [plotting input](artifacts/s1/figure1_plot_input.rds). The vMF convergence figures use six saved RDS files, with bandwidth metadata per null. Run `Rscript scripts/regenerate_paper_vmf_convergence_grid.R` to regenerate the underlying convergence results.
 

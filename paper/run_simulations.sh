@@ -6,7 +6,8 @@
 #   bash paper/run_simulations.sh          # scenarios 1-8
 #   bash paper/run_simulations.sh 5 6      # only scenarios 5 and 6
 #
-# CORES sets the cores per campaign (default 8); results do not depend on it,
+# CORES sets cores per campaign (default 8). Set OUTPUT_ROOT to resume.
+# Results do not depend on the core count,
 # because every replication has its own seed. The runners save checkpoints
 # and resume an interrupted campaign. These runs were made on a cluster and
 # take a long time. Rscript is called without --vanilla so that the renv
@@ -16,6 +17,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 CORES="${CORES:-8}"
 SCENARIOS="${*:-1 2 3 4 5 6 7 8}"
+if [[ -z "${OUTPUT_ROOT:-}" ]]; then
+  mkdir -p simulation_results
+  OUTPUT_ROOT=$(mktemp -d simulation_results/paper-XXXXXXXX)
+fi
+printf 'Results directory: %s\n' "$OUTPUT_ROOT"
 
 export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
@@ -26,6 +32,7 @@ campaign() {
   local scenario="$1" output_dir="$2" script="$3"
   shift 3
   case " $SCENARIOS " in *" $scenario "*) ;; *) return 0 ;; esac
+  output_dir="$OUTPUT_ROOT/${output_dir#simulation_results/}"
   printf '\n===== scenario %s: %s =====\n' "$scenario" "$output_dir"
   mkdir -p "$output_dir"
   Rscript scripts/gofmetric_revision.R "$output_dir/gofmetric-package.rds"

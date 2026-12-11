@@ -8,7 +8,7 @@
 # sample-point KS/CvM bootstrap loop is fused and evaluated by the C++ kernel.
 
 library(gofmetric)
-source("scripts/section6_generators.R")
+source("scripts/section6_generators.R", local = TRUE)
 
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
@@ -610,9 +610,10 @@ section6_validate_manifest_design <- function(manifest_path, design, M, B,
   manifest <- utils::read.csv(manifest_path, stringsAsFactors = FALSE)
   required <- c(
     "scenario", "d", "n", "beta", "M", "B", "base_seed",
-    "derivative_mc_size", "cvm_block_size", "ks_grid",
+    "cvm_block_size", "ks_grid",
     "fast_multiplier_backend", "fast_multiplier_cpp_kernel", "fused_ks_cvm_kernel"
   )
+  if (!is.null(derivative_mc_size)) required <- c(required, "derivative_mc_size")
   if (!all(required %in% names(manifest))) {
     stop("Existing Section 6 manifest is incomplete; use a new output directory.")
   }
@@ -622,7 +623,7 @@ section6_validate_manifest_design <- function(manifest_path, design, M, B,
     M = all(as.integer(manifest$M) == as.integer(M)),
     B = all(as.integer(manifest$B) == as.integer(B)),
     base_seed = all(as.integer(manifest$base_seed) == as.integer(base_seed)),
-    derivative_mc_size = all(
+    derivative_mc_size = is.null(derivative_mc_size) || all(
       as.integer(manifest$derivative_mc_size) == as.integer(derivative_mc_size)
     ),
     derivative_method = all(

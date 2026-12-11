@@ -13,8 +13,8 @@ resolve_path <- function(...) {
   hit[[1L]]
 }
 
-source(resolve_path("real_data", "logistic_gaussian", "composition_data.R"))
-source(resolve_path("scripts", "gofmetric_revision.R"))
+source(resolve_path("real_data", "logistic_gaussian", "composition_data.R"), local = TRUE)
+source(resolve_path("scripts", "gofmetric_revision.R"), local = TRUE)
 
 parse_args <- function(args) {
   settings <- list(

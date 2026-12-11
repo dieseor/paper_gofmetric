@@ -12,7 +12,7 @@ Sys.setenv(
   VECLIB_MAXIMUM_THREADS = "1"
 )
 
-source("scripts/run_section6_new_scenarios.R", encoding = "UTF-8")
+source("scripts/run_section6_new_scenarios.R", local = TRUE, encoding = "UTF-8")
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 

@@ -138,7 +138,10 @@ run_paper_table3_batch <- function(bootstrap, entry_script,
     if (!identical(readRDS(revision_path), revision)) {
       stop("Existing batch uses a different gofmetric build. Use a new output directory.")
     }
-  } else if (!file.exists(output_path)) {
+  } else {
+    if (file.exists(output_path)) {
+      stop("Existing batch has no gofmetric build identification. Use a new output directory.")
+    }
     saveRDS(revision, revision_path)
   }
 

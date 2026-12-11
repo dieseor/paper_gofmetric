@@ -12,7 +12,7 @@ Sys.setenv(
   VECLIB_MAXIMUM_THREADS = "1"
 )
 
-source("scripts/run_section6_new_scenarios.R")
+source("scripts/run_section6_new_scenarios.R", local = TRUE)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
@@ -248,7 +248,29 @@ run_fixed_kappa_pilot <- function(output_dir, kappa = 1, dimensions = c(2L, 5L),
   on.exit(section6_release_output_lock(lock), add = TRUE)
   manifest_path <- file.path(output_dir, "manifest.csv")
   results_path <- file.path(output_dir, "raw_results.csv")
-  if (!file.exists(manifest_path)) {
+  if (file.exists(manifest_path)) {
+    section6_validate_manifest_design(
+      manifest_path, design, M, B, base_seed = seed, derivative_mc_size = NULL,
+      cvm_block_size = cvm_block_size, derivative_method = "quadrature"
+    )
+    saved <- utils::read.csv(manifest_path, stringsAsFactors = FALSE)
+    saved <- saved[order(saved$design_id), , drop = FALSE]
+    numeric_fields <- c("kappa", "projected_normal_mean_norm", "alternative_mu_index")
+    for (field in intersect(numeric_fields, names(saved))) {
+      saved[[field]] <- as.numeric(saved[[field]])
+      design[[field]] <- as.numeric(design[[field]])
+    }
+    same_design <- all(names(design) %in% names(saved)) &&
+      isTRUE(all.equal(saved[names(design)], design,
+                       tolerance = 1e-14, check.attributes = FALSE))
+    if (!same_design || !"bootstrap_method" %in% names(saved) ||
+        !isTRUE(all(saved$bootstrap_method == "fast_multiplier"))) {
+      stop("Existing fixed-kappa vMF manifest is incompatible. Use a new output directory.")
+    }
+  } else {
+    if (file.exists(results_path)) {
+      stop("Existing fixed-kappa vMF results have no manifest. Use a new output directory.")
+    }
     manifest <- transform(design, M = as.integer(M), B = as.integer(B), cores = as.integer(cores),
       base_seed = as.integer(seed), derivative_method = "quadrature", ks_grid = "sample_unique_distances",
       bootstrap_method = "fast_multiplier", fast_multiplier_backend = "cpp",
