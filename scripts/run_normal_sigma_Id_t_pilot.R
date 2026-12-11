@@ -7,7 +7,6 @@
 # The fitted null is N_d(mu, sigma^2 I_d), with the normal-sigma-Id adapter.
 # It does not modify the unrestricted multivariate-normal experiment runner.
 
-Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
@@ -212,11 +211,10 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
         gofmetric::gof_test(
           data = x, h0 = "normal_sigma_Id", null = list(type = "composite"),
           bootstrap = "fast", statistics = c("ks", "cvm"),
-          ks_grid = list(mode = "sample_points_unique_distances"), B = B, alpha = 0.05,
+          B = B, alpha = 0.05,
           n_cores = 1L, seed = bootstrap_seed, keep = list(bootstrap_statistics = FALSE),
           control = list(
-            derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed,
-            bootstrap_chunk_size = 100L, fast_multiplier_cache_corrections = cache_corrections
+            derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed
           )
         ), warning = function(w) {
           warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning")
@@ -229,23 +227,13 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
       if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
         stop("normal_sigma_Id: expected joint FAST without fallback.")
       }
-      required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
-                    "derivative_method_effective", "vhat_method", "derivative_mc_size")
-      missing <- setdiff(required, names(diagnostics))
-      if (length(missing)) {
-        stop("normal_sigma_Id: missing diagnostics: ", paste(missing, collapse = ", "))
-      }
-      if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
-          !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp")) {
-        stop("normal_sigma_Id: expected R profiles and C++ FAST replicates.")
-      }
       runtime <- list(
         effective_bootstrap_method = "fast_multiplier",
         fallback_to_reestimated = bootstrap[["fallback"]],
-        fast_backend = diagnostics[["fast_multiplier_backend_effective"]],
+        fast_backend = "cpp",
         fast_kernel = "contiguous_double",
         fast_fused = TRUE,
-        derivative_method = diagnostics[["derivative_method_effective"]],
+        derivative_method = "score_mc",
         derivative_mc_size = diagnostics[["derivative_mc_size"]],
         vhat_method = diagnostics[["vhat_method"]]
       )

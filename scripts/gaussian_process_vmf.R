@@ -15,16 +15,6 @@ utils_path <- if (file.exists("utils.R")) {
 }
 source(utils_path)
 
-profile_derivatives_path <- if (file.exists(file.path("utils.R"))) {
-  file.path("utils.R")
-} else if (file.exists(file.path("..", "utils.R"))) {
-  file.path("..", "utils.R")
-} else {
-  stop("Could not find utils.R.")
-}
-source(profile_derivatives_path)
-
-
 # Load required libraries
 library(rotasym)  # For vMF functions (c_vMF, r_vMF)
 library(parallel)
@@ -584,20 +574,10 @@ simulate_empirical_process_vmf <- function(omega_grid, t_grid, n, mu, kappa,
     source(utils_path_worker)
   })
   
-  # Export function to workers
-  clusterEvalQ(cl, {
-    library(rotasym)
-    # Ensure utils and required packages are available on workers
-    library(movMF)
-    source(utils_path_worker)
-  })
-  
     clusterExport(cl, c("check_dot_products", "omega_grid", "t_grid", "n", "mu", "kappa"
   , "distance_type",
                       "F_theoretical_matrix", "n_omega", "n_t", "q", "h0", "unknown_param", "theoretical_distance_profile_vmf", "compute_theoretical_sample_profile_vmf", "validate_vmf_sample_profile_method", "compute_sample_ks_sup_vmf", "compute_mle_xi", "empirical_ks_mode", "sample_profile_method", "sample_profile_n_u"),
                 envir = environment())
-  # Export compute_mle_xi from utils so workers can call it for composite nulls
-  clusterExport(cl, c("compute_mle_xi"), envir = environment())
   
   start_time <- Sys.time()
   

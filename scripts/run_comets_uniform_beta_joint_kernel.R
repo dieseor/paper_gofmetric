@@ -39,7 +39,7 @@ for (dataset in names(joint_seeds)) {
   start <- proc.time()[["elapsed"]]
   result <- gofmetric::gof_test(
     data = x, h0 = "uniform_beta_mixture", bootstrap = "reestimated",
-    statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+    statistics = c("ks", "cvm"),
     distance_type = "geodesic", B = B, n_cores = n_cores, seed = joint_seeds[[dataset]],
     keep = list(bootstrap_statistics = FALSE), control = control
   )

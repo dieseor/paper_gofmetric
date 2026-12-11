@@ -65,7 +65,7 @@ make_density_object <- function(case, bandwidths, n_theta = 241L,
   r_values <- seq(0, 2.5, length.out = n_r)
   grid <- expand.grid(theta = theta_values, r = r_values)
 
-  fit <- hvmf_mle_h2(as.matrix(case[, c("x0", "x1", "x2")]))
+  fit <- gofmetric:::hvmf_mle_hq(as.matrix(case[, c("x0", "x1", "x2")]))
   parametric <- hvmf_r_cylinder_density(
     grid$r, grid$theta, fit
   )
@@ -349,7 +349,7 @@ run_extended_density_panels <- function(output_dir = paper_output_dir,
       n = nrow(object$case),
       speed_mean = object$case$speed_mean[[1L]],
       kappa_hat = object$fit$kappa,
-      theta_deg_hat = object$fit$theta_deg,
+      theta_deg_hat = (atan2(object$fit$mu[3L], object$fit$mu[2L]) * 180 / pi) %% 360,
       mu1_hat = unname(object$fit$mu[[1L]]),
       mu2_hat = unname(object$fit$mu[[2L]]),
       mu3_hat = unname(object$fit$mu[[3L]]),

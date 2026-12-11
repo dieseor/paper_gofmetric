@@ -38,7 +38,6 @@ run sunspots Rscript real_data/sunspots/run_sunspots_cycle23_joint_time_space_go
   --B=1000 \
   --derivative_mc_size=10000 \
   --n_cores=3 \
-  --observed_profile_n_cores=3 \
   --dequantization_seed=20260712 \
   --derivative_mc_seed=20260713 \
   --bootstrap_seed=20260714 \

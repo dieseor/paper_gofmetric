@@ -6,9 +6,8 @@ underlying figure calculations. The plotting command in the guide uses saved
 inputs. The site-specific SLURM script records the original C3 environment.
 It is unnecessary for local batches.
 
-The [archived tests](legacy_testthat/README.md), pre-layout backups and
-exploratory calibration or screening scripts preserve research history. Some
-historical modules are still sourced for data preparation or plotting.
-Keep those functions available to their current callers. New package
-correctness tests belong in gofmetric. The checks under `paper/` verify the
-article's inputs, settings and outputs.
+The [archived tests](legacy_testthat/README.md) refer to the historical
+implementation at `replication-2026-12`. The current paper launchers use
+`gof_test()` for inference. Figure calculations and simulation generators
+remain in the replica. The checks under `paper/` verify the article's inputs,
+settings and archived outputs.

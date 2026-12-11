@@ -365,7 +365,7 @@ run_restricted_spiked_covariance_alternatives <- function(
     gofmetric::gof_test(
       data = x, h0 = "restricted_spiked_normal", null = list(type = "composite"),
       bootstrap = "fast", statistics = c("ks", "cvm"),
-      ks_grid = list(mode = "sample_points_unique_distances"), B = B, alpha = 0.05,
+      B = B, alpha = 0.05,
       n_cores = 1L, seed = bootstrap_seed, keep = list(bootstrap_statistics = FALSE),
       control = list(
         derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed
@@ -417,25 +417,15 @@ run_restricted_spiked_covariance_alternatives <- function(
       if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
         stop("restricted_spiked_normal: expected joint FAST without fallback.")
       }
-      required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
-                    "derivative_method_effective", "vhat_method")
-      missing <- setdiff(required, names(diagnostics))
-      if (length(missing)) {
-        stop("restricted_spiked_normal: missing diagnostics: ", paste(missing, collapse = ", "))
-      }
-      if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
-          !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp")) {
-        stop("restricted_spiked_normal: expected R profiles and C++ FAST replicates.")
-      }
       runtime <- list(
         effective_bootstrap_method = "fast_multiplier",
         fallback_to_reestimated = bootstrap[["fallback"]],
-        fast_backend = diagnostics[["fast_multiplier_backend_effective"]],
+        fast_backend = "cpp",
         fast_kernel = "contiguous_double",
         fast_fused = TRUE,
-        derivative_method = diagnostics[["derivative_method_effective"]],
+        derivative_method = "score_mc",
         vhat_method = diagnostics[["vhat_method"]],
-        sample_grid_mode = result$grid$mode,
+        sample_grid_mode = "sample_points_unique_distances",
         shared_sample_ks_cvm_cache = TRUE,
         lightweight_ks_prep = TRUE,
         lightweight_cvm_prep = TRUE

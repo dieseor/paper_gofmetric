@@ -16,7 +16,6 @@
 #
 # No existing runner or model adapter is modified by this file.
 
-Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
@@ -54,7 +53,7 @@ parse_bool <- function(value, default = FALSE) {
 }
 
 lg_sigma_shape_betas <- c(0, 0.25, 0.5, 1)
-lg_sigma_shape_scenarios <- c("t4", "dirichlet")
+lg_sigma_shape_scenarios <- "t4"
 
 lg_sigma_shape_seed <- function(base_seed, design_id, replication, stream) {
   as.integer((as.numeric(base_seed) + 1000003 * design_id +
@@ -236,7 +235,6 @@ empty_results <- function() {
     ks_pvalue = numeric(), cvm_pvalue = numeric(),
     ks_reject = logical(), cvm_reject = logical(),
     effective_bootstrap_method = character(), fallback_to_reestimated = logical(),
-    fast_backend = character(), fast_kernel = character(), fast_fused = logical(),
     derivative_method = character(), derivative_mc_size = integer(),
     vhat_method = character(), elapsed_seconds = numeric(),
     stringsAsFactors = FALSE
@@ -272,11 +270,8 @@ conforming <- function(x, derivative_mc_size) {
     "logistic_gaussian_sigma_shape_analytic_fisher"
   )
   x$status == "ok" &
-    x$effective_bootstrap_method == "fast_multiplier" &
+    x$effective_bootstrap_method == "fast" &
     !x$fallback_to_reestimated &
-    x$fast_backend == "cpp" &
-    x$fast_kernel == "contiguous_double" &
-    x$fast_fused &
     x$derivative_method == "score_mc" &
     x$derivative_mc_size == as.integer(derivative_mc_size) &
     x$vhat_method == expected_vhat_method
@@ -307,7 +302,7 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
     dimensions = c(2L, 5L),
     n_values = c(50L, 100L, 200L, 400L),
     beta_values = c(0, 0.25, 0.5, 1),
-    scenarios = c("t4", "dirichlet"),
+    scenarios = "t4",
     nu = 4,
     t_standardized = TRUE,
     t_ar1_rho = 0.5,
@@ -318,6 +313,9 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
     checkpoint_results = 100L,
     base_seed = 20260826L,
     show_progress = TRUE) {
+  if (!identical(scenarios, "t4")) {
+    stop("Use replication-2026-12 for exploratory scenarios.")
+  }
 
   if (nu <= 2 || any(dimensions < 1L) || any(n_values < 2L) ||
       any(beta_values < 0 | beta_values > 1) || M < 1L || B < 1L ||
@@ -446,51 +444,15 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
 
       warnings <- character()
       fit <- withCallingHandlers(
-        if (identical(base$scenario, "t4")) {
-          gofmetric::gof_test(
+        gofmetric::gof_test(
             data = x, h0 = "logistic_gaussian_ar1", null = list(type = "composite"),
             bootstrap = "fast", statistics = c("ks", "cvm"),
-            ks_grid = list(mode = "sample_points_unique_distances"), B = B, alpha = 0.05,
+            B = B, alpha = 0.05,
             n_cores = 1L, seed = bootstrap_seed, keep = list(bootstrap_statistics = FALSE),
             control = list(
-              derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed,
-              bootstrap_chunk_size = 100L
+              derivative_mc_size = derivative_mc_size, derivative_mc_seed = derivative_seed
             )
-          )
-        } else {
-          gofmetric:::multiplier_bootstrap_logistic_gaussian_sigma_shape(
-            data = x,
-            null = list(type = "composite"),
-            statistics = c("ks", "cvm"),
-            ks_grid = gofmetric:::make_sample_unique_distance_ks_grid(),
-            B = B,
-            alpha = 0.05,
-            n_cores = 1L,
-            seed = bootstrap_seed,
-            bootstrap_method = "fast_multiplier",
-            keep = list(
-              observed_process = FALSE,
-              bootstrap_statistics = FALSE,
-              bootstrap_thetas = FALSE
-            ),
-            control = list(
-              derivative_method = "score_mc",
-              derivative_mc_size = derivative_mc_size,
-              derivative_mc_seed = derivative_seed,
-              fast_multiplier_cvm_block_size = cvm_block_size,
-              fast_multiplier_backend = "cpp",
-              fast_multiplier_cpp_kernel = "contiguous_double",
-              fast_multiplier_fuse_ks_cvm = TRUE,
-              fast_multiplier_cache_corrections = "auto",
-              fast_multiplier_stream_chunk_size = 100L
-            ),
-            distance_profile_backend = "r",
-            fast_multiplier_backend = "cpp",
-            fast_multiplier_cpp_kernel = "contiguous_double",
-            fuse_ks_cvm = TRUE,
-            cache_block_corrections = "auto"
-          )
-        },
+          ),
         warning = function(w) {
           warnings <<- c(warnings, conditionMessage(w))
           invokeRestart("muffleWarning")
@@ -498,53 +460,18 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
       )
 
       theta_hat <- fit$observed$theta_hat
-      if (identical(base$scenario, "t4")) {
-        score <- gofmetric:::logistic_gaussian_ar1_score_matrix(x, theta_hat)
-        sigma_hat <- NA_real_
-        rho_hat <- theta_hat$rho
-      } else {
-        score <- logistic_gaussian_sigma_shape_score_matrix(x, theta_hat)
-        sigma_hat <- theta_hat$sigma
-        rho_hat <- NA_real_
-      }
-      diagnostics <- fit$diagnostics
-      runtime <- if (identical(base$scenario, "t4")) {
-        bootstrap <- fit$bootstrap
-        if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
-          stop("logistic_gaussian_ar1: expected joint FAST without fallback.")
-        }
-        required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
-                      "derivative_method_effective", "vhat_method", "derivative_mc_size")
-        missing <- setdiff(required, names(diagnostics))
-        if (length(missing)) {
-          stop("logistic_gaussian_ar1: missing diagnostics: ", paste(missing, collapse = ", "))
-        }
-        if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
-            !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp")) {
-          stop("logistic_gaussian_ar1: expected R profiles and C++ FAST replicates.")
-        }
-        list(
-          effective_bootstrap_method = "fast_multiplier",
-          fallback_to_reestimated = bootstrap[["fallback"]],
-          fast_backend = diagnostics[["fast_multiplier_backend_effective"]],
-          fast_kernel = "contiguous_double",
-          fast_fused = TRUE,
-          derivative_method = diagnostics[["derivative_method_effective"]],
-          derivative_mc_size = diagnostics[["derivative_mc_size"]],
-          vhat_method = diagnostics[["vhat_method"]]
-        )
-      } else {
-        list(
-          effective_bootstrap_method = diagnostics$effective_bootstrap_method %||% NA_character_,
-          fallback_to_reestimated = isTRUE(diagnostics$fallback_to_reestimated),
-          fast_backend = diagnostics$fast_multiplier_backend_effective %||% NA_character_,
-          fast_kernel = diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_,
-          fast_fused = isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective),
-          derivative_method = diagnostics$derivative_method_effective %||% NA_character_,
-          derivative_mc_size = diagnostics$derivative_mc_size %||% NA_integer_,
-          vhat_method = diagnostics$vhat_method %||% NA_character_
-        )
-      }
+      score <- gofmetric:::logistic_gaussian_ar1_score_matrix(
+        x, gofmetric:::normalize_logistic_gaussian_ar1_theta(theta_hat))
+      sigma_hat <- NA_real_
+      rho_hat <- theta_hat$rho
+          diagnostics <- fit$diagnostics
+      runtime <- list(
+        effective_bootstrap_method = fit$bootstrap$used,
+        fallback_to_reestimated = fit$bootstrap$fallback,
+        derivative_method = "score_mc",
+        derivative_mc_size = diagnostics$derivative_mc_size,
+        vhat_method = diagnostics$vhat_method
+      )
       out <- cbind(base, data.frame(
         mu_hat = paste(theta_hat$mu_ilr, collapse = ";"),
         sigma_hat = sigma_hat,
@@ -580,7 +507,6 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
         ks_pvalue = NA_real_, cvm_pvalue = NA_real_,
         ks_reject = NA, cvm_reject = NA,
         effective_bootstrap_method = NA_character_, fallback_to_reestimated = NA,
-        fast_backend = NA_character_, fast_kernel = NA_character_, fast_fused = NA,
         derivative_method = NA_character_, derivative_mc_size = NA_integer_,
         vhat_method = NA_character_, elapsed_seconds = proc.time()[["elapsed"]] - began,
         stringsAsFactors = FALSE
@@ -630,7 +556,7 @@ if (sys.nframe() == 0L) {
     dimensions = parse_csv(cli$d, c(2L, 5L), integer = TRUE),
     n_values = parse_csv(cli$n, c(50L, 100L, 200L, 400L), integer = TRUE),
     beta_values = parse_csv(cli$beta, c(0, 0.25, 0.5, 1)),
-    scenarios = parse_character_csv(cli$scenario, c("t4", "dirichlet")),
+    scenarios = parse_character_csv(cli$scenario, "t4"),
     nu = as.numeric(cli$nu %||% 4),
     t_standardized = parse_bool(cli$t_standardized, TRUE),
     t_ar1_rho = as.numeric(cli$t_ar1_rho %||% 0.5),

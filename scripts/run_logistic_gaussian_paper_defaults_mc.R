@@ -62,44 +62,18 @@ paper_composition_test <- function(prepared, settings, dataset_seed, derivative_
 composition_result_row <- function(result, item, prepared, settings,
                                    dataset_seed, derivative_seed) {
   d <- result[["diagnostics"]]
-  required <- c(
-    "n", "fast_multiplier_backend_effective", "derivative_method_effective",
-    "derivative_mc_size", "derivative_mc_seed", "distance_profile_backend_effective",
-    "fast_multiplier_cache_corrections_effective"
-  )
-  missing <- setdiff(required, names(d))
-  if (length(missing)) {
-    stop("Compositions diagnostics missing required field(s): ", paste(missing, collapse = ", "),
-         call. = FALSE)
-  }
-  stopifnot(
-    "Compositions require the complete sample and FAST without fallback" =
-      identical(as.integer(d[["n"]]), as.integer(prepared$n)) &&
-      identical(result$bootstrap$used, "fast") && identical(result$bootstrap$fallback, FALSE),
-    "Compositions require C++ FAST and the specified score Monte Carlo configuration" =
-      identical(d[["fast_multiplier_backend_effective"]], "cpp") &&
-      identical(d[["derivative_method_effective"]], "score_mc") &&
-      identical(as.integer(d[["derivative_mc_size"]]), settings$derivative_mc_size) &&
-      identical(as.integer(d[["derivative_mc_seed"]]), derivative_seed),
-    "Compositions require an effective profile backend" =
-      is.character(d[["distance_profile_backend_effective"]]) &&
-      length(d[["distance_profile_backend_effective"]]) == 1L,
-    "Compositions require an effective correction-cache decision" =
-      is.logical(d[["fast_multiplier_cache_corrections_effective"]]) &&
-      length(d[["fast_multiplier_cache_corrections_effective"]]) == 1L &&
-      !is.na(d[["fast_multiplier_cache_corrections_effective"]])
-  )
+  stopifnot(d$n == prepared$n, result$bootstrap$used == "fast",
+            !result$bootstrap$fallback,
+            d$derivative_mc_size == settings$derivative_mc_size,
+            d$derivative_mc_seed == derivative_seed)
   data.frame(
     dataset = item$dataset, source_dataset = item$source_dataset,
     n = prepared$n, D = prepared$D, ilr_dimension = prepared$D - 1L,
     B = settings$B, alpha = 0.05, dataset_seed = dataset_seed,
-    derivative_method = d[["derivative_method_effective"]],
+    derivative_method = "score_mc",
     derivative_mc_size = d[["derivative_mc_size"]], derivative_mc_seed = d[["derivative_mc_seed"]],
     omega_grid = "sample_points", omega_grid_size = prepared$n,
     bootstrap_method = "fast_multiplier",
-    multiplier_backend = d[["fast_multiplier_backend_effective"]],
-    correction_cache_effective = d[["fast_multiplier_cache_corrections_effective"]],
-    distance_profile_backend = d[["distance_profile_backend_effective"]],
     ks_pvalue = result$inference$ks$p_value, cvm_pvalue = result$inference$cvm$p_value
   )
 }

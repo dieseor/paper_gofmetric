@@ -357,10 +357,10 @@ run_comet_parametric_hdr_bands <- function(
     )
     density_fun <- local({
       theta_i <- theta
-      function(x_eval) d_sph_uniform_beta_mixture_s2(
-        x_eval, theta_i$mu, theta_i$weight_uniform,
-        theta_i$alpha, theta_i$beta
-      )
+      function(x_eval) uniform_beta_mixture_density_y(
+        (drop(x_eval %*% theta_i$mu) + 1) / 2,
+        theta_i$weight_uniform, theta_i$alpha, theta_i$beta
+      ) / (4 * pi)
     })
     pdf_paths[[dataset]] <- file.path(
       output_dir,

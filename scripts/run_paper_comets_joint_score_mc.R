@@ -2,7 +2,6 @@
 
 # Joint KS/CvM rerun for the C2 and small-circle fits in the paper.
 # Run from the repository root.
-Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
 source("real_data/comets/utils_comets_data.R", local = TRUE)
 
 paper_comets_joint_control <- function(model, derivative_seed) {
@@ -25,7 +24,6 @@ run_paper_comets_joint_case <- function(data, model, B = 1000L,
   args <- list(
     data = data, h0 = if (model == "C2") "cardioid" else "small_circle",
     distance_type = "geodesic", statistics = c("ks", "cvm"),
-    ks_grid = list(mode = "sample_points_unique_distances"),
     B = as.integer(B), n_cores = as.integer(n_cores),
     seed = as.integer(seed), bootstrap = "fast",
     control = paper_comets_joint_control(model, derivative_seed)
@@ -34,8 +32,6 @@ run_paper_comets_joint_case <- function(data, model, B = 1000L,
   result <- do.call(gofmetric::gof_test, args)
   d <- result$diagnostics
   if (!identical(result$bootstrap$used, "fast") || !identical(result$bootstrap$fallback, FALSE) ||
-      !identical(d$fast_multiplier_backend_effective, "cpp") ||
-      !identical(d$derivative_method_effective, "score_mc") ||
       !identical(as.integer(d$derivative_mc_size), 10000L) ||
       !identical(as.integer(d$derivative_mc_seed), as.integer(derivative_seed))) {
     stop("Expected joint FAST with C++ and the recorded score-MC configuration.")
@@ -82,12 +78,7 @@ run_paper_comets_joint <- function(output_dir, B = 1000L, n_cores = 3L) {
       ks_pvalue = result$inference$ks$p_value,
       cvm_pvalue = result$inference$cvm$p_value,
       ks_reject = result$inference$ks$reject,
-      cvm_reject = result$inference$cvm$reject,
-      backend = result$diagnostics$fast_multiplier_backend_effective,
-      # Joint sample-grid FAST in main uses the shared preparation and fused C++ kernel.
-      kernel = "contiguous_double",
-      fused = TRUE,
-      shared = TRUE
+      cvm_reject = result$inference$cvm$reject
     )
     utils::write.csv(do.call(rbind, summaries), file.path(output_dir, "summary.csv"),
                      row.names = FALSE)

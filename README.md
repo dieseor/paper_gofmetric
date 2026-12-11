@@ -4,9 +4,14 @@ Reproduction material for [*Goodness-of-fit for distributions on metric spaces*]
 
 ## Environment
 
-Run the commands below from the repository root. The archived environment uses R 4.4.2. Restore the package versions in `renv.lock`, including rotasym 1.2.0 and gofmetric 1.0.0, with `Rscript -e 'renv::restore()'`. The shell launchers use Bash or POSIX sh, Python 3 handles the table checks, and STIX Two Math provides the labels used in the vMF figures. The production commands and the BHEP launcher were tested on macOS and use Unix-style parallelism. A local R source build also needs an R-compatible C++ toolchain.
+Run from the repository root with R 4.4.2 and restore the environment with
+`Rscript -e 'renv::restore()'`. The lockfile pins gofmetric to
+`86e142fb18ceb45e4d6cfe2ae6518db189d12a48`. Restoring it requires access to the package repository while it is private.
 
-The lockfile pins gofmetric to `d869b3817bf2aff3bfd8b28e7fc6e8d781f1c593`. Restoring it requires read access to the gofmetric repository while it is private. Record the replica commit, the gofmetric commit and `sessionInfo()` with each rerun. New production runs record the package commit when installation metadata provides it and fingerprints of the installed R and native code.
+The Git tag `replication-2026-12` preserves the previous environment and scripts.
+The archived tables, figures, seeds and provenance remain the reference for
+the published results. Use a fresh output directory for runs with this package
+revision.
 
 ## Recover the published results
 

@@ -6,7 +6,6 @@
 # (whose current vMF 3.1 parametrisation has kappa = d).
 
 Sys.setenv(
-  RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE",
   OMP_NUM_THREADS = "1",
   OPENBLAS_NUM_THREADS = "1",
   MKL_NUM_THREADS = "1",
@@ -200,13 +199,9 @@ fixed_kappa_job <- function(job, B, base_seed, cvm_block_size) {
     d = as.integer(job$d), n = as.integer(job$n), beta = as.numeric(job$beta),
     design_id = as.integer(job$design_id), rep = as.integer(job$rep), status = "ok", error_message = NA_character_,
     ks_pvalue = NA_real_, cvm_pvalue = NA_real_, ks_reject = NA, cvm_reject = NA,
-    bootstrap_method_requested = "fast_multiplier", bootstrap_method_effective = NA_character_, fallback_to_reestimated = NA,
-    derivative_method_requested = "quadrature", derivative_method_effective = NA_character_,
-    derivative_method_selection_source = "explicit", quadrature_algorithm = NA_character_, quadrature_abs_tol = NA_real_,
-    quadrature_max_terms = NA_integer_, quadrature_max_terms_used = NA_integer_, quadrature_max_residual_error_estimate = NA_real_,
-    ks_grid = "sample_unique_distances", fast_multiplier_backend_requested = "cpp", fast_multiplier_backend_effective = NA_character_,
-    fast_multiplier_cpp_kernel_requested = "contiguous_double", fast_multiplier_cpp_kernel_effective = NA_character_,
-    fast_multiplier_fuse_ks_cvm_requested = TRUE, fast_multiplier_fuse_ks_cvm_effective = NA,
+    bootstrap_method_requested = "fast", bootstrap_method_effective = NA_character_, fallback_to_reestimated = NA,
+    derivative_method_requested = "quadrature",
+    ks_grid = "sample_unique_distances",
     seed_data = data_seed, seed_bootstrap = bootstrap_seed, seed_derivative = NA_integer_,
     elapsed_seconds = NA_real_, stringsAsFactors = FALSE
   )
@@ -214,7 +209,7 @@ fixed_kappa_job <- function(job, B, base_seed, cvm_block_size) {
     set.seed(data_seed)
     x <- generate_fixed_kappa_antipodal(job)
     fit <- run_section6_bootstrap(job, x, B, bootstrap_seed, derivative_method = "quadrature")
-    section6_directional_result(out, fit)
+    section6_inference(out, fit)
   }, error = function(e) {
     out$status <- "error"
     out$error_message <- conditionMessage(e)

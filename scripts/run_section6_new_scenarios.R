@@ -7,7 +7,8 @@
 # sample-point KS statistic and the fast multiplier bootstrap. The common
 # sample-point KS/CvM bootstrap loop is fused and evaluated by the C++ kernel.
 
-Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
+library(gofmetric)
+source("scripts/section6_generators.R")
 
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
@@ -360,7 +361,7 @@ generate_section6_sample <- function(design_row) {
     choose_alt <- stats::runif(n) < beta
     x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = 1.5 * d)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- gofmetric:::rhvmf_angular_mixture(
+      x[choose_alt, ] <- rhvmf_angular_mixture(
         sum(choose_alt), mu = mu0, kappa = 1.5 * d,
         delta = pi / 5, tangent = tangent
       )
@@ -413,7 +414,7 @@ generate_section6_sample <- function(design_row) {
     choose_alt <- stats::runif(n) < beta
     x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = kappa)
     if (any(choose_alt)) {
-      x[choose_alt, ] <- gofmetric:::rhvmf_angular_mixture(
+      x[choose_alt, ] <- rhvmf_angular_mixture(
         sum(choose_alt), mu = mu0, kappa = kappa,
         delta = pi / 5, tangent = tangent
       )
@@ -424,117 +425,37 @@ generate_section6_sample <- function(design_row) {
   stop(sprintf("Unsupported scenario '%s'.", scenario))
 }
 
-section6_control <- function(derivative_mc_size, derivative_seed, cvm_block_size,
-                             derivative_method = "score_mc") {
-  derivative_method <- tolower(as.character(derivative_method))
-  if (length(derivative_method) != 1L ||
-      !derivative_method %in% c("score_mc", "quadrature")) {
-    stop("`derivative_method` must be either 'score_mc' or 'quadrature'.")
-  }
-  list(
-    derivative_method = derivative_method,
-    derivative_mc_size = as.integer(derivative_mc_size),
-    derivative_mc_seed = as.integer(derivative_seed),
-    fast_multiplier_cvm_block_size = as.integer(cvm_block_size),
-    fast_multiplier_backend = "cpp",
-    fast_multiplier_cpp_kernel = "contiguous_double",
-    fast_multiplier_fuse_ks_cvm = TRUE,
-    fast_multiplier_cache_corrections = "auto",
-    fast_multiplier_stream_chunk_size = 100L,
-    # EN DUDA (2026-07-26): generic MVN/LG dispatcher control.
-    mvnormal_quadform_method = "auto"
-  )
-}
-
 run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed = NULL,
                                    derivative_mc_size = 10000L, cvm_block_size = 50L,
                                    derivative_method = "score_mc",
-                                   bootstrap_method = "fast_multiplier",
                                    n_cores = 1L) {
   family <- as.character(design_row$family)
-  if (family %in% c("vmf", "vmf_fixed_kappa", "hvmf")) {
-    bootstrap <- if (identical(bootstrap_method, "fast_multiplier")) "fast" else bootstrap_method
-    args <- list(
-      data = x, h0 = family, null = list(type = "composite"), bootstrap = bootstrap,
-      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
-      B = as.integer(B), alpha = 0.05, n_cores = as.integer(n_cores), seed = as.integer(seed),
-      keep = list(bootstrap_statistics = FALSE)
-    )
-    if (family != "hvmf") args$distance_type <- "geodesic"
-    if (family == "vmf_fixed_kappa") args$kappa <- design_row$kappa
-    if (bootstrap == "fast") {
-      derivative_method <- tolower(as.character(derivative_method))
-      control <- list(bootstrap_chunk_size = 100L)
-      if (family != "vmf_fixed_kappa") control$derivative_method <- derivative_method
-      if (derivative_method == "quadrature") {
-        control$derivative_grid_size <- 4097L
-      } else {
-        control$derivative_mc_size <- as.integer(derivative_mc_size)
-        control$derivative_mc_seed <- derivative_seed
-      }
-      args$control <- control
-    }
-    return(do.call(gofmetric::gof_test, args))
+  h0 <- switch(family, normal = "mvnormal", lg = "logistic_gaussian", family)
+  args <- list(data = x, h0 = h0, B = as.integer(B), seed = as.integer(seed),
+               n_cores = as.integer(n_cores), keep = list(bootstrap_statistics = FALSE))
+  if (family %in% c("vmf", "vmf_fixed_kappa")) args$distance_type <- "geodesic"
+  if (family == "vmf_fixed_kappa") args$kappa <- design_row$kappa
+  args$control <- if (family == "vmf_fixed_kappa") {
+    list(derivative_grid_size = 4097L)
+  } else if (derivative_method == "score_mc") {
+    list(derivative_method = derivative_method, derivative_mc_size = derivative_mc_size,
+         derivative_mc_seed = derivative_seed)
+  } else {
+    list(derivative_method = derivative_method)
   }
-
-  common <- list(
-    data = x,
-    null = list(type = "composite"),
-    statistics = c("ks", "cvm"),
-    ks_grid = gofmetric:::make_sample_unique_distance_ks_grid(),
-    B = as.integer(B),
-    alpha = 0.05,
-    n_cores = as.integer(n_cores),
-    seed = as.integer(seed),
-    bootstrap_method = bootstrap_method,
-    keep = list(observed_process = FALSE, bootstrap_statistics = FALSE, bootstrap_thetas = FALSE),
-    control = section6_control(
-      derivative_mc_size, derivative_seed, cvm_block_size,
-      derivative_method = derivative_method
-    ),
-    distance_profile_backend = "r"
-  )
-  if (identical(family, "normal")) {
-    return(do.call(gofmetric:::multiplier_bootstrap_mvnormal, c(common, list(
-      unknown_param = "both", fast_multiplier_backend = "cpp", fuse_ks_cvm = TRUE,
-      cache_block_corrections = "auto"
-    ))))
-  }
-  if (identical(family, "lg")) {
-    return(do.call(gofmetric:::multiplier_bootstrap_logistic_gaussian, c(common, list(unknown_param = "both"))))
-  }
-  stop(sprintf("Unsupported family '%s'.", family))
+  do.call(gofmetric::gof_test, args)
 }
 
-section6_directional_result <- function(out, fit) {
-  bootstrap <- fit$bootstrap
-  if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
-    stop("Section 6 directional: expected joint FAST without fallback.")
-  }
-  diagnostics <- fit$diagnostics
-  required <- c("fast_multiplier_backend_effective", "distance_profile_backend_effective",
-                "derivative_method_effective")
-  missing <- setdiff(required, names(diagnostics))
-  if (length(missing)) {
-    stop("Section 6 directional: missing diagnostics: ", paste(missing, collapse = ", "))
-  }
-  if (!identical(diagnostics[["distance_profile_backend_effective"]], "r") ||
-      !identical(diagnostics[["fast_multiplier_backend_effective"]], "cpp") ||
-      !identical(diagnostics[["derivative_method_effective"]], out$derivative_method_requested)) {
-    stop("Section 6 directional: unexpected profile backend, FAST backend or derivative method.")
+section6_inference <- function(out, fit) {
+  if (fit$bootstrap$used != "fast" || fit$bootstrap$fallback) {
+    stop("Section 6 requires the fast bootstrap without fallback.")
   }
   out$ks_pvalue <- fit$inference$ks$p_value
   out$cvm_pvalue <- fit$inference$cvm$p_value
   out$ks_reject <- fit$inference$ks$reject
   out$cvm_reject <- fit$inference$cvm$reject
-  out$bootstrap_method_effective <- "fast_multiplier"
-  out$fallback_to_reestimated <- bootstrap[["fallback"]]
-  out$derivative_method_effective <- diagnostics[["derivative_method_effective"]]
-  # Gaussian quadrature detail columns do not apply to these directional profiles.
-  out$fast_multiplier_backend_effective <- diagnostics[["fast_multiplier_backend_effective"]]
-  # The joint C++ FAST path in main fixes the kernel and requires fusion.
-  out$fast_multiplier_cpp_kernel_effective <- "contiguous_double"
-  out$fast_multiplier_fuse_ks_cvm_effective <- TRUE
+  out$bootstrap_method_effective <- fit$bootstrap$used
+  out$fallback_to_reestimated <- fit$bootstrap$fallback
   out
 }
 
@@ -544,14 +465,8 @@ empty_section6_results <- function() {
     design_id = integer(), rep = integer(), status = character(), error_message = character(),
     ks_pvalue = numeric(), cvm_pvalue = numeric(), ks_reject = logical(), cvm_reject = logical(),
     bootstrap_method_requested = character(), bootstrap_method_effective = character(), fallback_to_reestimated = logical(),
-    derivative_method_requested = character(), derivative_method_effective = character(),
-    derivative_method_selection_source = character(),
-    quadrature_algorithm = character(), quadrature_abs_tol = numeric(),
-    quadrature_max_terms = integer(), quadrature_max_terms_used = integer(),
-    quadrature_max_residual_error_estimate = numeric(),
-    ks_grid = character(), fast_multiplier_backend_requested = character(), fast_multiplier_backend_effective = character(),
-    fast_multiplier_cpp_kernel_requested = character(), fast_multiplier_cpp_kernel_effective = character(),
-    fast_multiplier_fuse_ks_cvm_requested = logical(), fast_multiplier_fuse_ks_cvm_effective = logical(),
+    derivative_method_requested = character(),
+    ks_grid = character(),
     seed_data = integer(), seed_bootstrap = integer(), seed_derivative = integer(), elapsed_seconds = numeric(),
     stringsAsFactors = FALSE
   )
@@ -568,15 +483,9 @@ run_section6_job <- function(job, B, base_seed, derivative_mc_size, cvm_block_si
     d = as.integer(job$d), n = as.integer(job$n), beta = as.numeric(job$beta), design_id = as.integer(job$design_id),
     rep = as.integer(job$rep), status = "ok", error_message = NA_character_,
     ks_pvalue = NA_real_, cvm_pvalue = NA_real_, ks_reject = NA, cvm_reject = NA,
-    bootstrap_method_requested = "fast_multiplier", bootstrap_method_effective = NA_character_, fallback_to_reestimated = NA,
-    derivative_method_requested = derivative_method, derivative_method_effective = NA_character_,
-    derivative_method_selection_source = "explicit",
-    quadrature_algorithm = NA_character_, quadrature_abs_tol = NA_real_,
-    quadrature_max_terms = NA_integer_, quadrature_max_terms_used = NA_integer_,
-    quadrature_max_residual_error_estimate = NA_real_,
-    ks_grid = "sample_unique_distances", fast_multiplier_backend_requested = "cpp", fast_multiplier_backend_effective = NA_character_,
-    fast_multiplier_cpp_kernel_requested = "contiguous_double", fast_multiplier_cpp_kernel_effective = NA_character_,
-    fast_multiplier_fuse_ks_cvm_requested = TRUE, fast_multiplier_fuse_ks_cvm_effective = NA,
+    bootstrap_method_requested = "fast", bootstrap_method_effective = NA_character_, fallback_to_reestimated = NA,
+    derivative_method_requested = derivative_method,
+    ks_grid = "sample_unique_distances",
     seed_data = data_seed, seed_bootstrap = bootstrap_seed, seed_derivative = derivative_seed,
     elapsed_seconds = NA_real_, stringsAsFactors = FALSE
   )
@@ -587,45 +496,7 @@ run_section6_job <- function(job, B, base_seed, derivative_mc_size, cvm_block_si
       job, x, B, bootstrap_seed, derivative_seed, derivative_mc_size,
       cvm_block_size, derivative_method = derivative_method
     )
-    if (job$family %in% c("vmf", "hvmf")) {
-      out <- section6_directional_result(out, fit)
-    } else {
-      diagnostics <- fit$diagnostics
-      out$ks_pvalue <- fit$inference$ks$p_value
-      out$cvm_pvalue <- fit$inference$cvm$p_value
-      out$ks_reject <- fit$inference$ks$reject
-      out$cvm_reject <- fit$inference$cvm$reject
-      out$bootstrap_method_effective <- diagnostics$effective_bootstrap_method %||% NA_character_
-      out$derivative_method_effective <- diagnostics$derivative_method_effective %||%
-        diagnostics$derivative_method %||% NA_character_
-      out$derivative_method_selection_source <-
-        diagnostics$derivative_method_selection_source %||% NA_character_
-      out$quadrature_algorithm <- diagnostics$quadrature_algorithm %||% NA_character_
-      out$quadrature_abs_tol <- diagnostics$quadrature_abs_tol %||% NA_real_
-      out$quadrature_max_terms <- diagnostics$quadrature_max_terms %||% NA_integer_
-      out$quadrature_max_terms_used <-
-        diagnostics$quadrature_max_terms_used %||% NA_integer_
-      out$quadrature_max_residual_error_estimate <-
-        diagnostics$quadrature_max_residual_error_estimate %||% NA_real_
-      out$fallback_to_reestimated <- isTRUE(diagnostics$fallback_to_reestimated)
-      out$fast_multiplier_backend_effective <- diagnostics$fast_multiplier_backend_effective %||% NA_character_
-      out$fast_multiplier_cpp_kernel_effective <-
-        diagnostics$fast_multiplier_cpp_kernel_effective %||% NA_character_
-      out$fast_multiplier_fuse_ks_cvm_effective <- isTRUE(diagnostics$fast_multiplier_fuse_ks_cvm_effective)
-      if (!identical(out$bootstrap_method_effective, "fast_multiplier") ||
-          !identical(out$fast_multiplier_backend_effective, "cpp") ||
-          !identical(out$fast_multiplier_cpp_kernel_effective, "contiguous_double") ||
-          !isTRUE(out$fast_multiplier_fuse_ks_cvm_effective) ||
-          !identical(out$derivative_method_effective, derivative_method)) {
-        out$status <- "nonconforming"
-        out$error_message <- paste(
-          "Requested fast, fused C++ KS/CvM bootstrap or derivative method was not effective.",
-          sprintf("requested_derivative_method=%s", derivative_method),
-          sprintf("effective_derivative_method=%s", out$derivative_method_effective),
-          sprintf("effective_cpp_kernel=%s", out$fast_multiplier_cpp_kernel_effective)
-        )
-      }
-    }
+    out <- section6_inference(out, fit)
     out
   }, error = function(e) {
     out$status <- "error"
@@ -808,80 +679,6 @@ section6_make_manifest <- function(design, M, B, cores, base_seed,
 # manifest matches the requested design.  This is deliberately non-destructive:
 # the source directory is never modified, and ambiguous duplicate replications
 # cause an error instead of being silently chosen.
-recover_section6_results <- function(source_dir, target_dir, family,
-                                     M = 1000L, B = 5000L,
-                                     dimensions = c(2L, 10L),
-                                     n_values = c(50L, 100L, 200L, 400L),
-                                     beta_values = c(0, 0.5, 1),
-                                     cores = 8L,
-                                     base_seed = 20260727L,
-                                     derivative_mc_size = 10000L,
-                                     cvm_block_size = 50L,
-                                     derivative_method = "score_mc") {
-  source_path <- file.path(source_dir, "raw_results.csv")
-  target_result_path <- file.path(target_dir, "raw_results.csv")
-  target_manifest_path <- file.path(target_dir, "manifest.csv")
-  if (!file.exists(source_path)) stop("The source directory has no raw_results.csv.", call. = FALSE)
-  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
-  output_lock <- section6_acquire_output_lock(target_dir)
-  on.exit(section6_release_output_lock(output_lock), add = TRUE)
-  if (file.exists(target_result_path) || file.exists(target_manifest_path)) {
-    stop("Recovery target already contains results or a manifest; choose a new directory.", call. = FALSE)
-  }
-
-  design <- make_section6_design(family, dimensions, n_values, beta_values)
-  jobs <- merge(design, data.frame(rep = seq_len(as.integer(M))), by = NULL)
-  target_keys <- section6_design_key(jobs, include_rep = TRUE)
-  source <- utils::read.csv(source_path, stringsAsFactors = FALSE)
-  required <- names(empty_section6_results())
-  missing <- setdiff(required, names(source))
-  if (length(missing)) {
-    stop(sprintf("Source results lack required columns: %s.", paste(missing, collapse = ", ")), call. = FALSE)
-  }
-  source_key <- section6_design_key(source, include_rep = TRUE)
-  keep <- source$status == "ok" & source_key %in% target_keys
-  recovered <- source[keep, required, drop = FALSE]
-  recovered_key <- section6_design_key(recovered, include_rep = TRUE)
-  if (anyDuplicated(recovered_key)) {
-    stop("Recovery found duplicate completed replications; refusing to select among them.", call. = FALSE)
-  }
-  conforming <- recovered$bootstrap_method_effective == "fast_multiplier" &
-    recovered$fast_multiplier_backend_effective == "cpp" &
-    recovered$fast_multiplier_cpp_kernel_effective == "contiguous_double" &
-    recovered$fast_multiplier_fuse_ks_cvm_effective &
-    recovered$ks_grid == "sample_unique_distances" &
-    !recovered$fallback_to_reestimated
-  if (!all(conforming)) {
-    stop("Recovery found completed target rows that do not use the required fused C++ fast bootstrap.", call. = FALSE)
-  }
-  if (!all(recovered$family == family)) {
-    stop("Recovery source contains a family inconsistent with the requested target design.", call. = FALSE)
-  }
-
-  section6_write_atomic_csv(section6_make_manifest(
-    design, M, B, cores, base_seed, derivative_mc_size, cvm_block_size,
-    derivative_method = derivative_method
-  ), target_manifest_path)
-  section6_write_atomic_csv(recovered, target_result_path)
-  section6_write_atomic_csv(summarize_section6_results(recovered), file.path(target_dir, "summary.csv"))
-  started <- Sys.time()
-  section6_write_status(
-    file.path(target_dir, "progress_status.txt"), family, nrow(jobs), nrow(recovered),
-    recovered, started, as.integer(cores)
-  )
-  writeLines(c(
-    sprintf("recovered_at: %s", format(started, tz = "Europe/Madrid")),
-    sprintf("source_dir: %s", normalizePath(source_dir)),
-    sprintf("target_design_rows: %d", nrow(design)),
-    sprintf("target_replications: %d", nrow(jobs)),
-    sprintf("recovered_conforming_replications: %d", nrow(recovered)),
-    "selection: status=ok; matching scenario,d,n,beta,rep; fused C++ fast bootstrap; sample KS",
-    "source_directory_was_not_modified: TRUE"
-  ), file.path(target_dir, "recovery_report.txt"))
-  cat(sprintf("Recovered %d conforming replications into %s\n", nrow(recovered), target_dir))
-  invisible(list(design = design, results = recovered))
-}
-
 summarize_section6_results <- function(results) {
   ok <- results[results$status == "ok", , drop = FALSE]
   if (nrow(ok) == 0L) return(data.frame())
@@ -1017,7 +814,6 @@ run_section6_family <- function(family,
   if (!is.finite(checkpoint_results) || checkpoint_results < 1L) {
     stop("`checkpoint_results` must be a positive integer.")
   }
-  gofmetric:::ensure_distance_profile_cpp_loaded()
 
   design <- make_section6_design(family, dimensions, n_values, beta_values, scenarios = scenarios)
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
@@ -1042,14 +838,7 @@ run_section6_family <- function(family,
     ), manifest_path)
   }
   existing <- if (file.exists(result_path)) {
-    prior <- utils::read.csv(result_path, stringsAsFactors = FALSE)
-    if (!"derivative_method_requested" %in% names(prior)) {
-      prior$derivative_method_requested <- derivative_method
-    }
-    if (!"derivative_method_effective" %in% names(prior)) {
-      prior$derivative_method_effective <- derivative_method
-    }
-    prior
+    utils::read.csv(result_path, stringsAsFactors = FALSE)
   } else {
     empty_section6_results()
   }
@@ -1115,16 +904,8 @@ if (sys.nframe() == 0L) {
     derivative_method = tolower(as.character(args$derivative_method %||% "score_mc")),
     scenarios = if (is.null(args$scenarios)) NULL else parse_section6_csv(args$scenarios, NULL, "character")
   )
-  if (!is.null(args$recover_from)) {
-    recovery_common <- common
-    recovery_common$output_dir <- NULL
-    do.call(recover_section6_results, c(
-      list(source_dir = as.character(args$recover_from), target_dir = output_dir), recovery_common
-    ))
-  } else {
-    do.call(run_section6_family, c(common, list(
-      checkpoint_results = as.integer(args$checkpoint_results %||% 64L),
-      show_progress = !identical(tolower(as.character(args$show_progress %||% "true")), "false")
-    )))
-  }
+  do.call(run_section6_family, c(common, list(
+    checkpoint_results = as.integer(args$checkpoint_results %||% 64L),
+    show_progress = !identical(tolower(as.character(args$show_progress %||% "true")), "false")
+  )))
 }

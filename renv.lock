@@ -1855,8 +1855,8 @@
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dieseor",
       "RemoteRepo": "gofmetric",
-      "RemoteRef": "d869b3817bf2aff3bfd8b28e7fc6e8d781f1c593",
-      "RemoteSha": "d869b3817bf2aff3bfd8b28e7fc6e8d781f1c593"
+      "RemoteRef": "86e142fb18ceb45e4d6cfe2ae6518db189d12a48",
+      "RemoteSha": "86e142fb18ceb45e4d6cfe2ae6518db189d12a48"
     },
     "goftest": {
       "Package": "goftest",

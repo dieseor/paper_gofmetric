@@ -1,7 +1,6 @@
 run_paper_table3_batch <- function(bootstrap, entry_script,
                                   args = commandArgs(trailingOnly = TRUE)) {
   Sys.setenv(
-    RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE",
     OMP_NUM_THREADS = "1",
     OMP_THREAD_LIMIT = "1",
     OPENBLAS_NUM_THREADS = "1",
@@ -261,7 +260,7 @@ run_paper_table3_batch <- function(bootstrap, entry_script,
     if (scenario == "S3") null$fixed <- list(Sigma_ilr = diag(d))
     args <- list(
       data = x, h0 = family, null = null, bootstrap = bootstrap,
-      statistics = c("ks", "cvm"), ks_grid = list(mode = "sample_points_unique_distances"),
+      statistics = c("ks", "cvm"),
       B = B, alpha = alpha, n_cores = 1L, seed = as.integer(bootstrap_seed),
       keep = list(bootstrap_statistics = FALSE)
     )
@@ -270,14 +269,12 @@ run_paper_table3_batch <- function(bootstrap, entry_script,
     if (bootstrap == "fast") {
       if (scenario %in% paste0("S", 1:4)) {
         derivative_seed <- as.integer((as.numeric(bootstrap_seed) + 10000019) %% 2147483647)
-        control <- list(derivative_mc_size = 10000L, derivative_mc_seed = derivative_seed,
-                        bootstrap_chunk_size = 100L)
+        control <- list(derivative_mc_size = 10000L, derivative_mc_seed = derivative_seed)
         if (scenario == "S3") {
           control$derivative_method <- "score_mc"
-          control$fast_multiplier_cache_corrections <- TRUE
         }
       } else {
-        control <- list(derivative_grid_size = 4097L, bootstrap_chunk_size = 100L)
+        control <- list(derivative_grid_size = 4097L)
         if (scenario != "S5") control$derivative_method <- "quadrature"
       }
       args$control <- control

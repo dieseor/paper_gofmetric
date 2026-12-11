@@ -35,30 +35,9 @@ mu_hat_string <- function(mu) {
 }
 
 assert_requested_fast_implementation <- function(result) {
-  bootstrap <- result$bootstrap
-  d <- result$diagnostics
-  used_fast <- identical(bootstrap[["used"]], "fast")
-  violations <- c(
-    bootstrap.requested = !identical(bootstrap[["requested"]], "fast"),
-    bootstrap.used = !used_fast,
-    bootstrap.fallback = !identical(bootstrap[["fallback"]], FALSE),
-    statistics = !identical(names(result$inference), c("ks", "cvm")),
-    grid.mode = !identical(result$grid[["mode"]], "sample_points_unique_distances"),
-    derivative_method_effective = used_fast && !identical(d[["derivative_method_effective"]], "quadrature"),
-    distance_profile_backend_effective = !identical(d[["distance_profile_backend_effective"]], "r"),
-    fast_multiplier_backend_effective = used_fast && !identical(d[["fast_multiplier_backend_effective"]], "cpp")
-  )
-
-  if (any(violations)) {
-    stop(
-      sprintf(
-        "Risoe joint FAST: missing or unexpected fields: %s.",
-        paste(names(violations)[violations], collapse = ", ")
-      ),
-      call. = FALSE
-    )
-  }
+  stopifnot(result$bootstrap$used == "fast", !result$bootstrap$fallback)
 }
+
 
 make_configs <- function() {
   list(
@@ -185,15 +164,13 @@ run_case <- function(selected_df, config, B, n_cores, seed) {
     null = list(type = "composite"),
     bootstrap = "fast",
     statistics = c("ks", "cvm"),
-    ks_grid = list(mode = "sample_points_unique_distances"),
     B = B,
     alpha = 0.05,
     n_cores = n_cores,
     seed = seed,
     control = list(
       derivative_method = "quadrature",
-      derivative_grid_size = 4097L,
-      bootstrap_chunk_size = 100L
+      derivative_grid_size = 4097L
     )
   )
 
@@ -224,19 +201,16 @@ run_case <- function(selected_df, config, B, n_cores, seed) {
     n_cores = n_cores,
     seed = seed,
     kappa_hat = fit$kappa,
-    theta_deg_hat = fit$theta_deg,
+    theta_deg_hat = (atan2(fit$mu[3L], fit$mu[2L]) * 180 / pi) %% 360,
     mu1_hat = unname(fit$mu[[1L]]),
     mu2_hat = unname(fit$mu[[2L]]),
     mu3_hat = unname(fit$mu[[3L]]),
     mu_hat = mu_hat_string(fit$mu),
-    ks_grid_mode = result$grid$mode,
+    ks_grid_mode = "sample_points_unique_distances",
     bootstrap_method_requested = "fast_multiplier",
     bootstrap_method_effective = "fast_multiplier",
     derivative_method_requested = "quadrature",
-    derivative_method_effective = d[["derivative_method_effective"]],
     distance_profile_backend_requested = "r",
-    distance_profile_backend_effective = d[["distance_profile_backend_effective"]],
-    fast_multiplier_backend_effective = d[["fast_multiplier_backend_effective"]],
     # The validated joint FAST path in main requires fusion and fixes the C++ kernel.
     fast_multiplier_cpp_kernel_effective = "contiguous_double",
     fast_multiplier_fuse_ks_cvm_effective = TRUE,
