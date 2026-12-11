@@ -48,7 +48,7 @@ cat("Incompatible compositional checkpoint left the manifest intact.\n")
 # Check the S1 design used by the paper launcher and the covariance used to
 # regenerate Figure 1. Package distance profiles are covered by gofmetric.
 s1 <- new.env()
-sys.source("scripts/run_restricted_spiked_normal_covariance_alternatives.R", s1)
+sys.source("scripts/sim_s1.R", s1)
 design <- s1$make_restricted_spiked_design(
   "diagonal_100", dimensions = c(2L, 5L), n_values = c(50L, 100L, 200L, 400L),
   beta_values = 0, M = 1000L

@@ -2,7 +2,7 @@
 
 # Resumable Section 6 pilot for the dimension-indexed antipodal vMF mixture
 # with a concentration fixed across dimensions.  This is deliberately kept
-# outside run_section6_new_scenarios.R: it does not alter the paper catalogue
+# outside sim_hvmf.R: it does not alter the paper catalogue
 # (whose current vMF 3.1 parametrisation has kappa = d).
 
 Sys.setenv(
@@ -12,7 +12,7 @@ Sys.setenv(
   VECLIB_MAXIMUM_THREADS = "1"
 )
 
-source("scripts/run_section6_new_scenarios.R", local = TRUE)
+source("scripts/sim_hvmf.R", local = TRUE)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 

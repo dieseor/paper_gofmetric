@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Monte Carlo campaigns behind the rejection-rate table of the paper, with the
-# settings and seeds of the runs used in the paper (one line per campaign).
+# settings and seeds of the runs used in the paper.
 # Run all of them, or only some scenarios:
 #
 #   bash paper/run_simulations.sh          # scenarios 1-8
@@ -40,516 +40,98 @@ campaign() {
 }
 
 
-# Scenario 1: restricted spiked normal.
-campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n50_100_200_400_M1000_B1000_beta0_Nderiv10000 \
-  scripts/run_restricted_spiked_normal_covariance_alternatives.R \
-    --mean_config=diagonal_100 \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --lambda=2 \
-    --derivative_mc_size=10000 \
-    --seed=20260833
-campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n50_100_200_400_M1000_B1000_beta0p5_Nderiv10000 \
-  scripts/run_restricted_spiked_normal_covariance_alternatives.R \
-    --mean_config=diagonal_100 \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --lambda=2 \
-    --derivative_mc_size=10000 \
-    --seed=20260833
-campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n50_100_200_400_M1000_B1000_beta1_Nderiv10000 \
-  scripts/run_restricted_spiked_normal_covariance_alternatives.R \
-    --mean_config=diagonal_100 \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=1 \
-    --M=1000 \
-    --B=1000 \
-    --lambda=2 \
-    --derivative_mc_size=10000 \
-    --seed=20260833
-campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n800_M1000_B1000_beta0_Nderiv10000_cachetrue \
-  scripts/run_restricted_spiked_normal_covariance_alternatives.R \
-    --mean_config=diagonal_100 \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --lambda=2 \
-    --derivative_mc_size=10000 \
-    --seed=20260833
-campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n800_M1000_B1000_beta0p5_Nderiv10000_cachetrue \
-  scripts/run_restricted_spiked_normal_covariance_alternatives.R \
-    --mean_config=diagonal_100 \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --lambda=2 \
-    --derivative_mc_size=10000 \
-    --seed=20260833
-campaign 1 simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n800_M1000_B1000_beta1_Nderiv10000_cachetrue \
-  scripts/run_restricted_spiked_normal_covariance_alternatives.R \
-    --mean_config=diagonal_100 \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=1 \
-    --M=1000 \
-    --B=1000 \
-    --lambda=2 \
-    --derivative_mc_size=10000 \
-    --seed=20260833
+sample_sizes=(50,100,200,400 800)
+betas=(0 0.5 1)
+section6=simulation_results/section6_new_scenarios
 
-# Scenario 2: normal versus multivariate t.
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n50_100_200_400_M1000_B1000_beta0_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=2 \
-    --nu=3 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n50_100_200_400_M1000_B1000_beta0p5_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=2 \
-    --nu=3 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n50_100_200_400_M1000_B1000_beta1_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=2 \
-    --nu=3 \
-    --n_values=50,100,200,400 \
-    --beta_values=1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n800_M1000_B1000_beta0_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=2 \
-    --nu=3 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n800_M1000_B1000_beta0p5_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=2 \
-    --nu=3 \
-    --n_values=800 \
-    --beta_values=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d2_nu3_n800_M1000_B1000_beta1_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=2 \
-    --nu=3 \
-    --n_values=800 \
-    --beta_values=1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n50_100_200_400_M1000_B1000_beta0_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=5 \
-    --nu=6 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n50_100_200_400_M1000_B1000_beta0p5_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=5 \
-    --nu=6 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n50_100_200_400_M1000_B1000_beta1_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=5 \
-    --nu=6 \
-    --n_values=50,100,200,400 \
-    --beta_values=1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n800_M1000_B1000_beta0_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=5 \
-    --nu=6 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n800_M1000_B1000_beta0p5_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=5 \
-    --nu=6 \
-    --n_values=800 \
-    --beta_values=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
-campaign 2 simulation_results/section6_new_scenarios/final_normal_sigma_Id_t_d5_nu6_n800_M1000_B1000_beta1_Nderiv10000 \
-  scripts/run_normal_sigma_Id_t_pilot.R \
-    --dimensions=5 \
-    --nu=6 \
-    --n_values=800 \
-    --beta_values=1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --cache_corrections=auto \
-    --seed=20260728
+# S1: restricted spiked normal.
+for n in "${sample_sizes[@]}"; do
+  suffix=
+  if [[ "$n" = 800 ]]; then suffix=_cachetrue; fi
+  for beta in "${betas[@]}"; do
+    campaign 1 "simulation_results/restricted_spiked_normal_B1000/diagonal_100_d2_d5_n${n//,/_}_M1000_B1000_beta${beta/./p}_Nderiv10000$suffix" \
+      scripts/sim_s1.R --mean_config=diagonal_100 --dimensions=2,5 --n_values="$n" \
+      --beta_values="$beta" --M=1000 --B=1000 --lambda=2 --derivative_mc_size=10000 --seed=20260833
+  done
+done
 
-# Scenario 3: logistic Gaussian versus Dirichlet(1.5).
-campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
-    --scenario=dirichlet15 \
-    --d=2,5 \
-    --n=50,100,200,400 \
-    --beta=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --seed=20260904
-campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0p5_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
-    --scenario=dirichlet15 \
-    --d=2,5 \
-    --n=50,100,200,400 \
-    --beta=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --seed=20260904
-campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta1_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
-    --scenario=dirichlet15 \
-    --d=2,5 \
-    --n=50,100,200,400 \
-    --beta=1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --seed=20260904
-campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0_d2_d5_n800_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
-    --scenario=dirichlet15 \
-    --d=2,5 \
-    --n=800 \
-    --beta=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --seed=20260904
-campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta0p5_d2_d5_n800_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
-    --scenario=dirichlet15 \
-    --d=2,5 \
-    --n=800 \
-    --beta=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --seed=20260904
-campaign 3 simulation_results/lg_dirichlet15_mu_only_final_beta1_d2_d5_n800_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_dirichlet15_mu_only.R \
-    --scenario=dirichlet15 \
-    --d=2,5 \
-    --n=800 \
-    --beta=1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_mc_size=10000 \
-    --seed=20260904
+# S2: normal versus multivariate t.
+for d_nu in 2:3 5:6; do
+  d=${d_nu%:*}
+  nu=${d_nu#*:}
+  for n in "${sample_sizes[@]}"; do
+    for beta in "${betas[@]}"; do
+      campaign 2 "$section6/final_normal_sigma_Id_t_d${d}_nu${nu}_n${n//,/_}_M1000_B1000_beta${beta/./p}_Nderiv10000" \
+        scripts/sim_s2.R --dimensions="$d" --nu="$nu" --n_values="$n" --beta_values="$beta" \
+        --M=1000 --B=1000 --derivative_mc_size=10000 --cache_corrections=auto --seed=20260728
+    done
+  done
+done
 
-# Scenario 4: logistic Gaussian AR(1) versus t4.
-campaign 4 simulation_results/lg_t4_ar1_final_beta0_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
-    --scenario=t4 \
-    --d=2,5 \
-    --n=50,100,200,400 \
-    --beta=0 \
-    --M=1000 \
-    --B=1000 \
-    --nu=4 \
-    --t_standardized=true \
-    --t_ar1_rho=0.5 \
-    --derivative_mc_size=10000 \
-    --seed=20260903
-campaign 4 simulation_results/lg_t4_ar1_final_beta0p5_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
-    --scenario=t4 \
-    --d=2,5 \
-    --n=50,100,200,400 \
-    --beta=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --nu=4 \
-    --t_standardized=true \
-    --t_ar1_rho=0.5 \
-    --derivative_mc_size=10000 \
-    --seed=20260903
-campaign 4 simulation_results/lg_t4_ar1_final_beta1_d2_d5_n50_100_200_400_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
-    --scenario=t4 \
-    --d=2,5 \
-    --n=50,100,200,400 \
-    --beta=1 \
-    --M=1000 \
-    --B=1000 \
-    --nu=4 \
-    --t_standardized=true \
-    --t_ar1_rho=0.5 \
-    --derivative_mc_size=10000 \
-    --seed=20260903
-campaign 4 simulation_results/lg_t4_ar1_final_beta0_d2_d5_n800_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
-    --scenario=t4 \
-    --d=2,5 \
-    --n=800 \
-    --beta=0 \
-    --M=1000 \
-    --B=1000 \
-    --nu=4 \
-    --t_standardized=true \
-    --t_ar1_rho=0.5 \
-    --derivative_mc_size=10000 \
-    --seed=20260903
-campaign 4 simulation_results/lg_t4_ar1_final_beta0p5_d2_d5_n800_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
-    --scenario=t4 \
-    --d=2,5 \
-    --n=800 \
-    --beta=0.5 \
-    --M=1000 \
-    --B=1000 \
-    --nu=4 \
-    --t_standardized=true \
-    --t_ar1_rho=0.5 \
-    --derivative_mc_size=10000 \
-    --seed=20260903
-campaign 4 simulation_results/lg_t4_ar1_final_beta1_d2_d5_n800_M1000_B1000_Nderiv10000 \
-  scripts/run_logistic_gaussian_sigma_shape_scenarios.R \
-    --scenario=t4 \
-    --d=2,5 \
-    --n=800 \
-    --beta=1 \
-    --M=1000 \
-    --B=1000 \
-    --nu=4 \
-    --t_standardized=true \
-    --t_ar1_rho=0.5 \
-    --derivative_mc_size=10000 \
-    --seed=20260903
+# S3 and S4: logistic Gaussian versus Dirichlet and t, respectively.
+for scenario in 3 4; do
+  if [[ "$scenario" = 3 ]]; then
+    prefix=lg_dirichlet15_mu_only_final
+    model=dirichlet15
+    options=(--derivative_mc_size=10000 --seed=20260904)
+  else
+    prefix=lg_t4_ar1_final
+    model=t4
+    options=(--nu=4 --t_standardized=true --t_ar1_rho=0.5 --derivative_mc_size=10000 --seed=20260903)
+  fi
+  for n in "${sample_sizes[@]}"; do
+    for beta in "${betas[@]}"; do
+      campaign "$scenario" "simulation_results/${prefix}_beta${beta/./p}_d2_d5_n${n//,/_}_M1000_B1000_Nderiv10000" \
+        "scripts/sim_s$scenario.R" --scenario="$model" --d=2,5 --n="$n" --beta="$beta" \
+        --M=1000 --B=1000 "${options[@]}"
+    done
+  done
+done
 
-# Scenario 5: vMF with fixed kappa, orthogonal mixture.
-campaign 5 simulation_results/section6_new_scenarios/final_calibration_vmf_31_orthogonal_mu_only_kappa2_beta0_d2_5_n50_100_200_400_M1000_B1000 \
-  scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
-    --kappa_values=2 \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260908
-campaign 5 simulation_results/section6_new_scenarios/final_power_vmf_31_orthogonal_mu_only_kappa2_beta0p5_1_d2_5_n50_100_200_400_M1000_B1000 \
-  scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
-    --kappa_values=2 \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260915
-campaign 5 simulation_results/section6_new_scenarios/final_calibration_vmf_31_orthogonal_mu_only_kappa2_beta0_d2_5_n800_M1000_B1000 \
-  scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
-    --kappa_values=2 \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260908
-campaign 5 simulation_results/section6_new_scenarios/final_power_vmf_31_orthogonal_mu_only_kappa2_beta0p5_1_d2_5_n800_M1000_B1000 \
-  scripts/run_vmf_mu_only_fixed_kappa_pilot.R \
-    --kappa_values=2 \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260916
+# S5: fixed-kappa vMF versus orthogonal mixture.
+for n in "${sample_sizes[@]}"; do
+  power_seed=20260915
+  if [[ "$n" = 800 ]]; then power_seed=20260916; fi
+  campaign 5 "$section6/final_calibration_vmf_31_orthogonal_mu_only_kappa2_beta0_d2_5_n${n//,/_}_M1000_B1000" \
+    scripts/sim_s5.R --kappa_values=2 --dimensions=2,5 --n_values="$n" \
+    --beta_values=0 --M=1000 --B=1000 --seed=20260908
+  campaign 5 "$section6/final_power_vmf_31_orthogonal_mu_only_kappa2_beta0p5_1_d2_5_n${n//,/_}_M1000_B1000" \
+    scripts/sim_s5.R --kappa_values=2 --dimensions=2,5 --n_values="$n" \
+    --beta_values=0.5,1 --M=1000 --B=1000 --seed="$power_seed"
+done
 
-# Scenario 6: vMF versus projected normal.
-campaign 6 simulation_results/section6_new_scenarios/final_calibration_vmf_32_mean_d_beta0_d2_5_n50_100_200_400_M1000_B1000 \
-  scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
-    --scenario_type=projected_normal_mean_d \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260902
-campaign 6 simulation_results/section6_new_scenarios/final_power_vmf_32_projected_normal_2sqrt_d_kappa2d_beta_half_d2_5_n50_100_200_400_M1000_B1000 \
-  scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
-    --scenario_type=projected_normal_2sqrt_d_kappa_2d_beta_half \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260913
-campaign 6 simulation_results/section6_new_scenarios/final_calibration_vmf_32_mean_d_beta0_d2_5_n800_M1000_B1000 \
-  scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
-    --scenario_type=projected_normal_mean_d \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260902
-campaign 6 simulation_results/section6_new_scenarios/final_power_vmf_32_projected_normal_2sqrt_d_kappa2d_beta_half_d2_5_n800_M1000_B1000 \
-  scripts/run_vmf_antipodal_fixed_kappa_pilot.R \
-    --scenario_type=projected_normal_2sqrt_d_kappa_2d_beta_half \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --seed=20260914
+# S6: vMF versus projected normal.
+for n in "${sample_sizes[@]}"; do
+  power_seed=20260913
+  if [[ "$n" = 800 ]]; then power_seed=20260914; fi
+  campaign 6 "$section6/final_calibration_vmf_32_mean_d_beta0_d2_5_n${n//,/_}_M1000_B1000" \
+    scripts/sim_s6.R --scenario_type=projected_normal_mean_d --dimensions=2,5 --n_values="$n" \
+    --beta_values=0 --M=1000 --B=1000 --seed=20260902
+  campaign 6 "$section6/final_power_vmf_32_projected_normal_2sqrt_d_kappa2d_beta_half_d2_5_n${n//,/_}_M1000_B1000" \
+    scripts/sim_s6.R --scenario_type=projected_normal_2sqrt_d_kappa_2d_beta_half --dimensions=2,5 --n_values="$n" \
+    --beta_values=0.5,1 --M=1000 --B=1000 --seed="$power_seed"
+done
 
-# Scenario 7: HvMF radial mixture.
-campaign 7 simulation_results/section6_new_scenarios/final_calibration_hvmf_1_mixture_beta0_d2_5_n50_100_200_400_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_1_mixture \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-campaign 7 simulation_results/section6_new_scenarios/final_hvmf_1_radial_c_sqrt2_beta0p5_1_d2_5_n50_100_200_400_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_1_radial_c_sqrt2 \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-campaign 7 simulation_results/section6_new_scenarios/final_calibration_hvmf_1_mixture_beta0_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_1_mixture \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-campaign 7 simulation_results/section6_new_scenarios/final_hvmf_1_radial_c_sqrt2_beta0p5_1_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_1_radial_c_sqrt2 \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-
-# Scenario 8: HvMF angular concentration.
-campaign 8 simulation_results/section6_new_scenarios/final_calibration_hvmf_2_angular_sqrt_d_concentration_beta0_d2_5_n50_100_200_400_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_2_angular_sqrt_d_concentration \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-campaign 8 simulation_results/section6_new_scenarios/final_power_hvmf_2_angular_sqrt_d_concentration_beta0p5_1_d2_5_n50_100_200_400_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_2_angular_sqrt_d_concentration \
-    --dimensions=2,5 \
-    --n_values=50,100,200,400 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-campaign 8 simulation_results/section6_new_scenarios/final_calibration_hvmf_2_angular_sqrt_d_concentration_beta0_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_2_angular_sqrt_d_concentration \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
-campaign 8 simulation_results/section6_new_scenarios/final_power_hvmf_2_angular_sqrt_d_concentration_beta0p5_1_d2_5_n800_M1000_B1000_quadrature_F_integral_pmax0999 \
-  scripts/run_section6_new_scenarios.R \
-    --family=hvmf \
-    --scenarios=hvmf_2_angular_sqrt_d_concentration \
-    --dimensions=2,5 \
-    --n_values=800 \
-    --beta_values=0.5,1 \
-    --M=1000 \
-    --B=1000 \
-    --derivative_method=quadrature \
-    --seed=20260830
+# S7 and S8: HvMF radial and angular alternatives.
+for scenario in 7 8; do
+  if [[ "$scenario" = 7 ]]; then
+    calibration=hvmf_1_mixture
+    alternative=hvmf_1_radial_c_sqrt2
+    power_prefix=final
+  else
+    calibration=hvmf_2_angular_sqrt_d_concentration
+    alternative=$calibration
+    power_prefix=final_power
+  fi
+  for n in "${sample_sizes[@]}"; do
+    suffix="d2_5_n${n//,/_}_M1000_B1000_quadrature_F_integral_pmax0999"
+    campaign "$scenario" "$section6/final_calibration_${calibration}_beta0_$suffix" \
+      scripts/sim_hvmf.R --family=hvmf --scenarios="$calibration" --dimensions=2,5 --n_values="$n" \
+      --beta_values=0 --M=1000 --B=1000 --derivative_method=quadrature --seed=20260830
+    campaign "$scenario" "$section6/${power_prefix}_${alternative}_beta0p5_1_$suffix" \
+      scripts/sim_hvmf.R --family=hvmf --scenarios="$alternative" --dimensions=2,5 --n_values="$n" \
+      --beta_values=0.5,1 --M=1000 --B=1000 --derivative_method=quadrature --seed=20260830
+  done
+done
 
 printf '\nDone.\n'
