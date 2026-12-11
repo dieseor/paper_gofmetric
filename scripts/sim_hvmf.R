@@ -1,11 +1,6 @@
 #!/usr/bin/env Rscript
 
-# Section 6 power experiments for the revised, dimension-indexed scenarios.
-#
-# This runner covers the dimension-indexed Normal, logistic Gaussian, vMF,
-# and HvMF scenarios of Section 6. Each Monte Carlo replication requests the
-# sample-point KS statistic and the fast multiplier bootstrap. The common
-# sample-point KS/CvM bootstrap loop is fused and evaluated by the C++ kernel.
+# Section 6 HvMF experiments. S5 and S6 also use the checkpoint and bootstrap helpers below.
 
 library(gofmetric)
 source("scripts/section6_generators.R", local = TRUE)
@@ -13,7 +8,7 @@ source("scripts/section6_generators.R", local = TRUE)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
-section6_families <- c("vmf", "hvmf", "normal", "lg")
+section6_families <- "hvmf"
 
 parse_section6_args <- function(args) {
   out <- list()
@@ -55,166 +50,24 @@ section6_hvmf_radial_mu1 <- function(d, c_shift) {
   c(cosh(rho1), sinh(rho1) * section6_e(d))
 }
 
-section6_sigma <- function(d, sign = c("plus", "minus")) {
-  sign <- match.arg(sign)
-  if (d < 2L) stop("The Section 6 covariance scenarios require d >= 2.")
-  rho <- if (identical(sign, "plus")) 0.75 else -0.75
-  sigma <- diag(d)
-  sigma[1L, 2L] <- rho
-  sigma[2L, 1L] <- rho
-  sigma
-}
-
-# Dimension-scaled version of the Normal/LG mixture used only in the
-# Section 6 prepilot.  It keeps the Euclidean norm of the location change
-# equal to 0.5 and the Frobenius norm of each covariance perturbation equal
-# to 0.75, while distributing the covariance change over all transverse
-# directions.
-section6_transverse_direction <- function(d) {
-  if (d < 2L) stop("The transverse Section 6 scenarios require d >= 2.")
-  out <- numeric(d)
-  out[2:d] <- 1 / sqrt(d - 1L)
-  out
-}
-
-section6_sigma_transverse <- function(d, sign = c("plus", "minus")) {
-  sign <- match.arg(sign)
-  shift <- if (identical(sign, "plus")) 0.75 else -0.75
-  diagonal_shift <- numeric(d)
-  diagonal_shift[2:d] <- shift / sqrt(d - 1L)
-  diag(1 + diagonal_shift, d)
-}
-
-r_standardized_multivariate_t <- function(n, d, nu = 3) {
-  n <- as.integer(n)
-  d <- as.integer(d)
-  if (n == 0L) return(matrix(numeric(), nrow = 0L, ncol = d))
-  z <- matrix(stats::rnorm(n * d), nrow = n, ncol = d)
-  w <- stats::rchisq(n, df = nu)
-  z * sqrt((nu - 2) / w)
-}
-
-projected_normal_on_sphere <- function(n, d) {
-  ambient_dim <- as.integer(d) + 1L
-  z <- matrix(stats::rnorm(n * ambient_dim), nrow = n, ncol = ambient_dim)
-  z[, 1L] <- z[, 1L] + sqrt(ambient_dim)
-  z / sqrt(rowSums(z^2))
-}
-
 section6_scenario_catalog <- function() {
   list(
-    normal_1_mixture = list(
-      family = "normal",
-      alternative = "opposite_location_correlation_mixture",
-      description = "(1-beta/2) N_d(0.5 e1,Sigma_+) + (beta/2) N_d(-0.5 e1,Sigma_-)",
-      generator = "normal_mixture"
-    ),
-    normal_2_t3 = list(
-      family = "normal",
-      alternative = "standardized_multivariate_t3",
-      description = "(1-beta) N_d(0,I_d) + beta t_{3,d}^{std}",
-      generator = "normal_t3"
-    ),
-    normal_1_mixture_transverse = list(
-      family = "normal",
-      alternative = "opposite_location_transverse_scale_mixture",
-      description = "(1-beta/2) N_d(0.5 v_d,Sigma_+) + (beta/2) N_d(-0.5 v_d,Sigma_-); transverse fixed-norm perturbations",
-      generator = "normal_mixture_transverse",
-      experimental = TRUE
-    ),
-    lg_1_mixture = list(
-      family = "lg",
-      alternative = "ilr_opposite_location_correlation_mixture",
-      description = "ilr analogue of normal_1_mixture",
-      generator = "lg_mixture"
-    ),
-    lg_2_t3 = list(
-      family = "lg",
-      alternative = "inverse_ilr_standardized_multivariate_t3",
-      description = "inverse-ilr image of (1-beta) N_d(0,I_d) + beta t_{3,d}^{std}",
-      generator = "lg_t3"
-    ),
-    lg_1_mixture_transverse = list(
-      family = "lg",
-      alternative = "ilr_opposite_location_transverse_scale_mixture",
-      description = "ILR analogue of normal_1_mixture_transverse",
-      generator = "lg_mixture_transverse",
-      experimental = TRUE
-    ),
-    vmf_1_antipodal = list(
-      family = "vmf",
-      alternative = "antipodal_vmf_mixture",
-      description = "(1-beta/2) vMF(e1,d) + (beta/2) vMF(-e1,d)",
-      generator = "vmf_antipodal"
-    ),
-    vmf_2_projected_normal = list(
-      family = "vmf",
-      alternative = "projected_normal_mixture",
-      description = "(1-beta) vMF(e1,1.5d) + beta Law(Z/||Z||), Z~N(sqrt(d+1)e1,I)",
-      generator = "vmf_projected_normal"
-    ),
     hvmf_1_mixture = list(
       family = "hvmf",
       alternative = "halfway_hvmf_location_mixture",
-      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF((sqrt(2),e2),d)",
-      generator = "hvmf_location_mixture"
-    ),
-    hvmf_2_angular = list(
-      family = "hvmf",
-      alternative = "conditional_angular_hvmf_mixture",
-      description = "(1-beta) HvMF((sqrt(2),e1),1.5d) + beta Q_delta, delta=pi/5",
-      generator = "hvmf_angular_mixture"
-    ),
-    hvmf_1_dimension_scaled_location_mixture = list(
-      family = "hvmf",
-      alternative = "dimension_scaled_hvmf_location_mixture",
-      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF((sqrt(1+2/d),sqrt(2/d)e2),d)",
-      generator = "hvmf_dimension_scaled_location_mixture",
-      experimental = TRUE
-    ),
-    hvmf_1_radial_c_inv_sqrt2 = list(
-      family = "hvmf",
-      alternative = "radial_hvmf_location_mixture_c_inv_sqrt2",
-      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF(mu1,d), d_H(mu0,mu1)=1/sqrt(2d)",
-      generator = "hvmf_radial_location_mixture",
-      experimental = TRUE
-    ),
-    hvmf_1_radial_c_half = list(
-      family = "hvmf",
-      alternative = "radial_hvmf_location_mixture_c_half",
-      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF(mu1,d), d_H(mu0,mu1)=1/(2sqrt(d))",
-      generator = "hvmf_radial_location_mixture",
-      experimental = TRUE
-    ),
-    hvmf_1_radial_c_two = list(
-      family = "hvmf",
-      alternative = "radial_hvmf_location_mixture_c_two",
-      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF(mu1,d), d_H(mu0,mu1)=2/sqrt(d)",
-      generator = "hvmf_radial_location_mixture",
-      experimental = TRUE
+      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF((sqrt(2),e2),d)"
     ),
     hvmf_1_radial_c_sqrt2 = list(
       family = "hvmf",
       alternative = "radial_hvmf_location_mixture_c_sqrt2",
-      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF(mu1,d), d_H(mu0,mu1)=sqrt(2/d)",
-      generator = "hvmf_radial_location_mixture",
-      experimental = TRUE
+      description = "(1-beta/2) HvMF((sqrt(2),e1),d) + (beta/2) HvMF(mu1,d), d_H(mu0,mu1)=sqrt(2/d)"
     ),
     hvmf_2_angular_sqrt_d_concentration = list(
       family = "hvmf",
       alternative = "conditional_angular_hvmf_mixture_sqrt_d_concentration",
-      description = "(1-beta) HvMF((sqrt(2),e1),2sqrt(d)) + beta Q_delta, delta=pi/5",
-      generator = "hvmf_angular_sqrt_d_concentration",
-      experimental = TRUE
+      description = "(1-beta) HvMF((sqrt(2),e1),2sqrt(d)) + beta Q_delta, delta=pi/5"
     )
   )
-}
-
-section6_family_scenarios <- function(family, include_experimental = FALSE) {
-  catalog <- section6_scenario_catalog()
-  names(catalog)[vapply(catalog, function(x) {
-    identical(x$family, family) && (isTRUE(include_experimental) || !isTRUE(x$experimental))
-  }, logical(1))]
 }
 
 make_section6_design <- function(family,
@@ -226,7 +79,7 @@ make_section6_design <- function(family,
   catalog <- section6_scenario_catalog()
   available <- names(catalog)[vapply(catalog, function(x) identical(x$family, family), logical(1))]
   scenario_names <- if (is.null(scenarios)) {
-    section6_family_scenarios(family)
+    available
   } else {
     scenarios <- unique(as.character(scenarios))
     invalid <- setdiff(scenarios, available)
@@ -268,82 +121,6 @@ generate_section6_sample <- function(design_row) {
   beta <- as.numeric(design_row$beta)
   e1 <- section6_e(d)
 
-  if (identical(scenario, "normal_1_mixture")) {
-    choose_alt <- stats::runif(n) < beta / 2
-    x <- mvtnorm::rmvnorm(n, mean = 0.5 * e1, sigma = section6_sigma(d, "plus"))
-    if (any(choose_alt)) {
-      x[choose_alt, ] <- mvtnorm::rmvnorm(
-        sum(choose_alt), mean = -0.5 * e1, sigma = section6_sigma(d, "minus")
-      )
-    }
-    return(x)
-  }
-
-  if (identical(scenario, "normal_2_t3")) {
-    choose_alt <- stats::runif(n) < beta
-    x <- matrix(stats::rnorm(n * d), nrow = n, ncol = d)
-    if (any(choose_alt)) x[choose_alt, ] <- r_standardized_multivariate_t(sum(choose_alt), d)
-    return(x)
-  }
-
-  if (identical(scenario, "normal_1_mixture_transverse")) {
-    direction <- section6_transverse_direction(d)
-    choose_alt <- stats::runif(n) < beta / 2
-    x <- mvtnorm::rmvnorm(n, mean = 0.5 * direction, sigma = section6_sigma_transverse(d, "plus"))
-    if (any(choose_alt)) {
-      x[choose_alt, ] <- mvtnorm::rmvnorm(
-        sum(choose_alt), mean = -0.5 * direction, sigma = section6_sigma_transverse(d, "minus")
-      )
-    }
-    return(x)
-  }
-
-  if (identical(scenario, "lg_1_mixture")) {
-    choose_alt <- stats::runif(n) < beta / 2
-    z <- mvtnorm::rmvnorm(n, mean = 0.5 * e1, sigma = section6_sigma(d, "plus"))
-    if (any(choose_alt)) {
-      z[choose_alt, ] <- mvtnorm::rmvnorm(
-        sum(choose_alt), mean = -0.5 * e1, sigma = section6_sigma(d, "minus")
-      )
-    }
-    return(gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
-  }
-
-  if (identical(scenario, "lg_2_t3")) {
-    choose_alt <- stats::runif(n) < beta
-    z <- matrix(stats::rnorm(n * d), nrow = n, ncol = d)
-    if (any(choose_alt)) z[choose_alt, ] <- r_standardized_multivariate_t(sum(choose_alt), d)
-    return(gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
-  }
-
-  if (identical(scenario, "lg_1_mixture_transverse")) {
-    direction <- section6_transverse_direction(d)
-    choose_alt <- stats::runif(n) < beta / 2
-    z <- mvtnorm::rmvnorm(n, mean = 0.5 * direction, sigma = section6_sigma_transverse(d, "plus"))
-    if (any(choose_alt)) {
-      z[choose_alt, ] <- mvtnorm::rmvnorm(
-        sum(choose_alt), mean = -0.5 * direction, sigma = section6_sigma_transverse(d, "minus")
-      )
-    }
-    return(gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L))
-  }
-
-  if (identical(scenario, "vmf_1_antipodal")) {
-    mu <- section6_e(d + 1L)
-    choose_alt <- stats::runif(n) < beta / 2
-    x <- rotasym::r_vMF(n, mu = mu, kappa = d)
-    if (any(choose_alt)) x[choose_alt, ] <- rotasym::r_vMF(sum(choose_alt), mu = -mu, kappa = d)
-    return(x)
-  }
-
-  if (identical(scenario, "vmf_2_projected_normal")) {
-    mu <- section6_e(d + 1L)
-    choose_alt <- stats::runif(n) < beta
-    x <- rotasym::r_vMF(n, mu = mu, kappa = 1.5 * d)
-    if (any(choose_alt)) x[choose_alt, ] <- projected_normal_on_sphere(sum(choose_alt), d)
-    return(x)
-  }
-
   if (identical(scenario, "hvmf_1_mixture")) {
     mu0 <- c(sqrt(2), section6_e(d))
     mu1 <- c(sqrt(2), section6_e(d, index = 2L))
@@ -355,50 +132,9 @@ generate_section6_sample <- function(design_row) {
     return(x)
   }
 
-  if (identical(scenario, "hvmf_2_angular")) {
-    mu0 <- c(sqrt(2), section6_e(d))
-    tangent <- section6_e(d, index = 2L)
-    choose_alt <- stats::runif(n) < beta
-    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = 1.5 * d)
-    if (any(choose_alt)) {
-      x[choose_alt, ] <- rhvmf_angular_mixture(
-        sum(choose_alt), mu = mu0, kappa = 1.5 * d,
-        delta = pi / 5, tangent = tangent
-      )
-    }
-    return(x)
-  }
-
-  if (identical(scenario, "hvmf_1_dimension_scaled_location_mixture")) {
-    mu0 <- c(sqrt(2), section6_e(d))
-    spatial_scale <- sqrt(2 / d)
-    mu1 <- c(
-      sqrt(1 + spatial_scale^2),
-      spatial_scale * section6_e(d, index = 2L)
-    )
-    choose_alt <- stats::runif(n) < beta / 2
-    x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = d)
-    if (any(choose_alt)) {
-      x[choose_alt, ] <- gofmetric:::rhvmf_polar(sum(choose_alt), mu = mu1, kappa = d)
-    }
-    return(x)
-  }
-
-  if (scenario %in% c(
-      "hvmf_1_radial_c_inv_sqrt2",
-      "hvmf_1_radial_c_half",
-      "hvmf_1_radial_c_two",
-      "hvmf_1_radial_c_sqrt2"
-  )) {
-    mu0 <- c(sqrt(2), section6_e(d))
-    c_shift <- switch(
-      scenario,
-      hvmf_1_radial_c_inv_sqrt2 = 1 / sqrt(2),
-      hvmf_1_radial_c_half = 1 / 2,
-      hvmf_1_radial_c_two = 2,
-      hvmf_1_radial_c_sqrt2 = sqrt(2)
-    )
-    mu1 <- section6_hvmf_radial_mu1(d, c_shift)
+  if (identical(scenario, "hvmf_1_radial_c_sqrt2")) {
+    mu0 <- c(sqrt(2), e1)
+    mu1 <- section6_hvmf_radial_mu1(d, sqrt(2))
     choose_alt <- stats::runif(n) < beta / 2
     x <- gofmetric:::rhvmf_polar(n, mu = mu0, kappa = d)
     if (any(choose_alt)) {
@@ -430,8 +166,7 @@ run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed = NUL
                                    derivative_method = "score_mc",
                                    n_cores = 1L) {
   family <- as.character(design_row$family)
-  h0 <- switch(family, normal = "mvnormal", lg = "logistic_gaussian", family)
-  args <- list(data = x, h0 = h0, B = as.integer(B), seed = as.integer(seed),
+  args <- list(data = x, h0 = family, B = as.integer(B), seed = as.integer(seed),
                n_cores = as.integer(n_cores), keep = list(bootstrap_statistics = FALSE))
   if (family %in% c("vmf", "vmf_fixed_kappa")) args$distance_type <- "geodesic"
   if (family == "vmf_fixed_kappa") args$kappa <- design_row$kappa
@@ -799,7 +534,7 @@ run_section6_family <- function(family,
                                 show_progress = TRUE,
                                 scenarios = NULL) {
   family <- tolower(family)
-  if (!family %in% section6_families) stop("`family` must be one of vmf, hvmf, normal, or lg.")
+  if (!family %in% section6_families) stop("`family` must be hvmf.")
   cores <- as.integer(cores)
   if (!is.finite(cores) || cores < 1L) stop("`cores` must be a positive integer.")
   if (.Platform$OS.type != "unix" && cores > 1L) stop("This runner requires a Unix platform for outer parallelism.")
@@ -883,7 +618,7 @@ run_section6_family <- function(family,
 
 if (sys.nframe() == 0L) {
   args <- parse_section6_args(commandArgs(trailingOnly = TRUE))
-  family <- tolower(as.character(args$family %||% "vmf"))
+  family <- tolower(as.character(args$family %||% "hvmf"))
   M <- as.integer(args$M %||% 1000L)
   B <- as.integer(args$B %||% 5000L)
   output_dir <- as.character(args$output_dir %||% file.path(

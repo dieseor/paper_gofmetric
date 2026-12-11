@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 
-# Resumable pilot / production runner for the two Logistic-Gaussian scenarios:
+# Resumable pilot / production runner for the logistic Gaussian AR(1) scenario.
 #
 # Scenario t4:
 #   fitted null: ilr(X) ~ N_d(mu, R_d(rho)), with mu and rho estimated;
@@ -9,14 +9,6 @@
 # By default rho0 = 0.5 and the t component is standardized to have
 # covariance R_d(rho0), so the departure is not driven by covariance scale.
 #
-# Scenario dirichlet:
-#   fitted null: ilr(X) ~ N_d(mu, sigma^2 I_d), with mu and sigma estimated;
-#   P_beta = (1-beta) LG(0, I_d) + beta Dir(alpha_d),
-#   alpha_{d,k} = c * 10 k / ((d+1)(d+2)), k=1,...,d+1.
-#
-# No existing runner or model adapter is modified by this file.
-
-
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
 parse_args <- function(args) {
@@ -60,37 +52,6 @@ lg_sigma_shape_seed <- function(base_seed, design_id, replication, stream) {
     1009 * replication + 10000019 * stream) %% 2147483647) + 1L
 }
 
-maphosa_dirichlet_alpha <- function(d, concentration_multiplier = 1) {
-  d <- as.integer(d)
-  concentration_multiplier <- as.numeric(concentration_multiplier)
-  if (length(d) != 1L || !is.finite(d) || d < 1L) {
-    stop("`d` must be a strictly positive integer.")
-  }
-  if (length(concentration_multiplier) != 1L ||
-      !is.finite(concentration_multiplier) || concentration_multiplier <= 0) {
-    stop("`concentration_multiplier` must be a strictly positive finite scalar.")
-  }
-  D <- d + 1L
-  concentration_multiplier * 10 * seq_len(D) / (D * (D + 1L))
-}
-
-r_t_logistic_ilr <- function(n, d, nu = 4, standardized = TRUE) {
-  if (!requireNamespace("mvtnorm", quietly = TRUE)) {
-    stop("Package 'mvtnorm' is required for the t-logistic scenario.")
-  }
-  if (nu <= 2) stop("`nu` must exceed 2.")
-  shape <- logistic_gaussian_identity_shape(d)
-  scale <- if (isTRUE(standardized)) ((nu - 2) / nu) * shape else shape
-  z <- mvtnorm::rmvt(
-    n = as.integer(n),
-    sigma = scale,
-    df = nu,
-    delta = rep.int(0, d),
-    type = "shifted"
-  )
-  gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L)
-}
-
 r_t_logistic_ar1 <- function(n, d, rho, nu = 4, standardized = TRUE) {
   if (!requireNamespace("mvtnorm", quietly = TRUE)) {
     stop("Package 'mvtnorm' is required for the t-logistic scenario.")
@@ -115,21 +76,9 @@ r_t_logistic_ar1 <- function(n, d, rho, nu = 4, standardized = TRUE) {
   gofmetric:::logistic_gaussian_ilr_to_simplex(z, ambient_dim = d + 1L)
 }
 
-r_maphosa_dirichlet <- function(n, d, concentration_multiplier = 1) {
-  if (!requireNamespace("gtools", quietly = TRUE)) {
-    stop(paste(
-      "Package 'gtools' is required only for the Dirichlet scenario.",
-      "Install it locally with renv::install('gtools') (or install.packages('gtools'))."
-    ))
-  }
-  alpha <- maphosa_dirichlet_alpha(d, concentration_multiplier)
-  gtools::rdirichlet(n = as.integer(n), alpha = alpha)
-}
-
 generate_lg_sigma_shape_sample <- function(scenario, n, d, beta, nu = 4,
                                             t_standardized = TRUE,
-                                            t_ar1_rho = 0.5,
-                                            dirichlet_concentration_multiplier = 1) {
+                                            t_ar1_rho = 0.5) {
   scenario <- match.arg(scenario, lg_sigma_shape_scenarios)
   n <- as.integer(n)
   d <- as.integer(d)
@@ -138,38 +87,13 @@ generate_lg_sigma_shape_sample <- function(scenario, n, d, beta, nu = 4,
     stop("Invalid sample-generation settings.")
   }
 
-  x <- if (identical(scenario, "t4")) {
-    gofmetric:::rlogistic_gaussian_ar1(
-      n = n,
-      mu_ilr = rep.int(0, d),
-      rho = t_ar1_rho
-    )
-  } else {
-    rlogistic_gaussian_sigma_shape(
-      n = n,
-      mu_ilr = rep.int(0, d),
-      sigma = 1
-    )
-  }
+  x <- gofmetric:::rlogistic_gaussian_ar1(n = n, mu_ilr = rep.int(0, d), rho = t_ar1_rho)
   take_h1 <- stats::runif(n) < beta
   if (!any(take_h1)) return(x)
 
-  replacement <- switch(
-    scenario,
-    t4 = r_t_logistic_ar1(
-      n = sum(take_h1),
-      d = d,
-      rho = t_ar1_rho,
-      nu = nu,
-      standardized = t_standardized
-    ),
-    dirichlet = r_maphosa_dirichlet(
-      n = sum(take_h1),
-      d = d,
-      concentration_multiplier = dirichlet_concentration_multiplier
-    )
+  x[take_h1, ] <- r_t_logistic_ar1(
+    n = sum(take_h1), d = d, rho = t_ar1_rho, nu = nu, standardized = t_standardized
   )
-  x[take_h1, ] <- replacement
   x
 }
 
@@ -183,7 +107,7 @@ lg_sigma_shape_design <- function(dimensions, n_values, beta_values, scenarios, 
     stop("beta_values must be a subset of c(0, 0.25, 0.5, 1).")
   }
   if (!all(scenarios %in% lg_sigma_shape_scenarios)) {
-    stop("scenarios must be a subset of c('t4', 'dirichlet').")
+    stop("Only the t4 scenario is available.")
   }
 
   design <- expand.grid(
@@ -194,7 +118,7 @@ lg_sigma_shape_design <- function(dimensions, n_values, beta_values, scenarios, 
     stringsAsFactors = FALSE
   )
 
-  # Stable IDs are assigned from the complete two-scenario beta catalogue.
+  # Stable IDs are assigned from the complete production beta grid.
   catalog <- expand.grid(
     scenario = lg_sigma_shape_scenarios,
     d = dimensions,
@@ -264,17 +188,12 @@ summarize_results <- function(x) {
 }
 
 conforming <- function(x, derivative_mc_size) {
-  expected_vhat_method <- ifelse(
-    x$scenario == "t4",
-    "logistic_gaussian_ar1_analytic_fisher",
-    "logistic_gaussian_sigma_shape_analytic_fisher"
-  )
   x$status == "ok" &
     x$effective_bootstrap_method == "fast" &
     !x$fallback_to_reestimated &
     x$derivative_method == "score_mc" &
     x$derivative_mc_size == as.integer(derivative_mc_size) &
-    x$vhat_method == expected_vhat_method
+    x$vhat_method == "logistic_gaussian_ar1_analytic_fisher"
 }
 
 write_status <- function(path, total, results, started, cores, derivative_mc_size) {
@@ -327,38 +246,19 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
   if (.Platform$OS.type != "unix" && cores > 1L) {
     stop("Outer parallelism requires a Unix platform.")
   }
-  if ("dirichlet" %in% scenarios && !requireNamespace("gtools", quietly = TRUE)) {
-    stop(paste(
-      "The Dirichlet scenario requires package 'gtools'.",
-      "Install it locally with renv::install('gtools') before running this script."
-    ))
-  }
-
   design <- lg_sigma_shape_design(dimensions, n_values, beta_values, scenarios, M)
   manifest <- unique(design[c("scenario", "d", "n", "beta", "design_id")])
   manifest <- transform(
     manifest,
     M = as.integer(M), B = as.integer(B), nu = as.numeric(nu),
     t_standardized = isTRUE(t_standardized),
-    t_ar1_rho = ifelse(
-      manifest$scenario == "t4",
-      as.numeric(t_ar1_rho),
-      NA_real_
-    ),
+    t_ar1_rho = as.numeric(t_ar1_rho),
     dirichlet_concentration_multiplier = as.numeric(dirichlet_concentration_multiplier),
     base_seed = as.integer(base_seed),
     derivative_mc_size = as.integer(derivative_mc_size),
     cvm_block_size = as.integer(cvm_block_size),
-    null_model = ifelse(
-      manifest$scenario == "t4",
-      "LG(mu,R_d(rho))",
-      "LG(mu,sigma^2 I_d)"
-    ),
-    estimated_parameters = ifelse(
-      manifest$scenario == "t4",
-      "mu,rho",
-      "mu,sigma"
-    ),
+    null_model = "LG(mu,R_d(rho))",
+    estimated_parameters = "mu,rho",
     derivative_method = "score_mc",
     statistics = "ks,cvm",
     ks_grid = "sample_points_unique_distances",
@@ -438,8 +338,7 @@ run_logistic_gaussian_sigma_shape_scenarios <- function(
         beta = base$beta,
         nu = nu,
         t_standardized = t_standardized,
-        t_ar1_rho = t_ar1_rho,
-        dirichlet_concentration_multiplier = dirichlet_concentration_multiplier
+        t_ar1_rho = t_ar1_rho
       )
 
       warnings <- character()

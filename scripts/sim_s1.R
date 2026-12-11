@@ -37,20 +37,8 @@ restricted_spiked_parse_csv <- function(value, default, integer = FALSE) {
 
 restricted_spiked_mean_catalog <- function() {
   list(
-    axis_075 = list(
-      label = "0.75 e1", direction = "axis", norm = 0.75, config_id = 1L,
-      base_seed = 20260831L
-    ),
-    axis_100 = list(
-      label = "e1", direction = "axis", norm = 1, config_id = 2L,
-      base_seed = 20260833L
-    ),
-    diagonal_150 = list(
-      label = "1.5 1/sqrt(d)", direction = "diagonal", norm = 1.5,
-      config_id = 3L, base_seed = 20260831L
-    ),
     diagonal_100 = list(
-      label = "1/sqrt(d)", direction = "diagonal", norm = 1,
+      label = "1/sqrt(d)",
       config_id = 4L, base_seed = 20260833L
     )
   )
@@ -65,17 +53,10 @@ restricted_spiked_default_seed <- function(mean_config) {
 restricted_spiked_mean_vector <- function(d, mean_config) {
   specification <- restricted_spiked_mean_catalog()[[mean_config]]
   if (is.null(specification)) stop("Unknown restricted-spiked mean configuration.")
-  if (identical(specification$direction, "axis")) {
-    return(c(specification$norm, rep(0, d - 1L)))
-  }
-  rep(specification$norm / sqrt(d), d)
+  rep(1 / sqrt(d), d)
 }
 
 restricted_spiked_second_direction <- function(d, mean_config) {
-  specification <- restricted_spiked_mean_catalog()[[mean_config]]
-  if (identical(specification$direction, "axis")) {
-    return(c(0, 1, rep(0, d - 2L)))
-  }
   c(1 / sqrt(2), -1 / sqrt(2), rep(0, d - 2L))
 }
 
