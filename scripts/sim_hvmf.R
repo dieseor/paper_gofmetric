@@ -5,19 +5,11 @@
 library(gofmetric)
 source("scripts/section6_generators.R", local = TRUE)
 
+source("scripts/simulation_helpers.R", local = TRUE)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
 section6_families <- "hvmf"
-
-parse_section6_args <- function(args) {
-  out <- list()
-  for (arg in args[startsWith(args, "--")]) {
-    fields <- strsplit(substring(arg, 3L), "=", fixed = TRUE)[[1L]]
-    out[[fields[[1L]]]] <- if (length(fields) == 1L) "TRUE" else paste(fields[-1L], collapse = "=")
-  }
-  out
-}
 
 parse_section6_csv <- function(value, default, storage.mode = "numeric") {
   if (is.null(value) || !nzchar(value)) return(default)
@@ -617,7 +609,7 @@ run_section6_family <- function(family,
 }
 
 if (sys.nframe() == 0L) {
-  args <- parse_section6_args(commandArgs(trailingOnly = TRUE))
+  args <- parse_args(commandArgs(trailingOnly = TRUE))
   family <- tolower(as.character(args$family %||% "hvmf"))
   M <- as.integer(args$M %||% 1000L)
   B <- as.integer(args$B %||% 5000L)

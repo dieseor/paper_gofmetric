@@ -7,28 +7,9 @@
 # The fitted null is N_d(mu, sigma^2 I_d), with the normal-sigma-Id adapter.
 # It does not modify the unrestricted multivariate-normal experiment runner.
 
+source("scripts/simulation_helpers.R", local = TRUE)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
-
-parse_args <- function(args) {
-  out <- list()
-  for (arg in args[startsWith(args, "--")]) {
-    fields <- strsplit(substring(arg, 3L), "=", fixed = TRUE)[[1L]]
-    out[[fields[[1L]]]] <- if (length(fields) == 1L) "TRUE" else paste(fields[-1L], collapse = "=")
-  }
-  out
-}
-
-parse_csv <- function(value, default, integer = FALSE) {
-  if (is.null(value) || !nzchar(value)) return(default)
-  out <- as.numeric(trimws(strsplit(value, ",", fixed = TRUE)[[1L]]))
-  if (!length(out) || any(!is.finite(out))) stop("Invalid comma-separated option.")
-  if (isTRUE(integer)) {
-    if (any(out != as.integer(out))) stop("Expected integer values.")
-    out <- as.integer(out)
-  }
-  out
-}
 
 standardized_multivariate_t <- function(n, d, nu) {
   z <- matrix(stats::rnorm(n * d), nrow = n, ncol = d)
@@ -78,11 +59,6 @@ normal_sigma_Id_t_key <- function(x) {
         x$replication, sep = "|")
 }
 
-normal_sigma_Id_t_seed <- function(base_seed, design_id, replication, stream) {
-  as.integer((as.numeric(base_seed) + 1000003 * design_id +
-    1009 * replication + 10000019 * stream) %% 2147483647) + 1L
-}
-
 empty_results <- function() {
   data.frame(
     d = integer(), n = integer(), beta = numeric(), design_id = integer(), replication = integer(),
@@ -94,12 +70,6 @@ empty_results <- function() {
     fallback_to_reestimated = logical(), derivative_mc_size = integer(),
     vhat_method = character(), elapsed_seconds = numeric(), stringsAsFactors = FALSE
   )
-}
-
-write_atomic_csv <- function(x, path) {
-  temporary <- paste0(path, ".tmp.", Sys.getpid())
-  utils::write.csv(x, temporary, row.names = FALSE)
-  if (!file.rename(temporary, path)) stop(sprintf("Could not update '%s'.", path))
 }
 
 summarize_results <- function(x) {
@@ -190,9 +160,9 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
   started <- Sys.time()
   run_one <- function(row) {
     began <- proc.time()[["elapsed"]]
-    data_seed <- normal_sigma_Id_t_seed(base_seed, row$design_id, row$replication, 0L)
-    bootstrap_seed <- normal_sigma_Id_t_seed(base_seed, row$design_id, row$replication, 1L)
-    derivative_seed <- normal_sigma_Id_t_seed(base_seed, row$design_id, row$replication, 2L)
+    data_seed <- simulation_seed(base_seed, row$design_id, row$replication, 0L)
+    bootstrap_seed <- simulation_seed(base_seed, row$design_id, row$replication, 1L)
+    derivative_seed <- simulation_seed(base_seed, row$design_id, row$replication, 2L)
     base <- data.frame(
       d = as.integer(row$d), n = as.integer(row$n), beta = as.numeric(row$beta),
       design_id = as.integer(row$design_id), replication = as.integer(row$replication),

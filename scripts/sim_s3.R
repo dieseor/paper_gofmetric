@@ -16,48 +16,12 @@
 
 Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
 
+source("scripts/simulation_helpers.R", local = TRUE)
+
 `%||%` <- function(x, y) if (is.null(x)) y else x
-
-parse_args <- function(args) {
-  out <- list()
-  for (arg in args[startsWith(args, "--")]) {
-    fields <- strsplit(substring(arg, 3L), "=", fixed = TRUE)[[1L]]
-    out[[fields[[1L]]]] <- if (length(fields) == 1L) "TRUE" else paste(fields[-1L], collapse = "=")
-  }
-  out
-}
-
-parse_csv <- function(value, default, integer = FALSE) {
-  if (is.null(value) || !nzchar(value)) return(default)
-  out <- as.numeric(trimws(strsplit(value, ",", fixed = TRUE)[[1L]]))
-  if (!length(out) || any(!is.finite(out))) stop("Invalid comma-separated option.")
-  if (isTRUE(integer)) {
-    if (any(out != as.integer(out))) stop("Expected integer values.")
-    out <- as.integer(out)
-  }
-  out
-}
-
-parse_character_csv <- function(value, default) {
-  if (is.null(value) || !nzchar(value)) return(default)
-  trimws(strsplit(value, ",", fixed = TRUE)[[1L]])
-}
-
-parse_bool <- function(value, default = FALSE) {
-  if (is.null(value)) return(isTRUE(default))
-  x <- tolower(trimws(as.character(value)))
-  if (x %in% c("true", "1", "yes", "y")) return(TRUE)
-  if (x %in% c("false", "0", "no", "n")) return(FALSE)
-  stop(sprintf("Could not parse logical value '%s'.", value))
-}
 
 lg_dirichlet15_mu_betas <- c(0, 0.25, 0.5, 1)
 lg_dirichlet15_mu_scenarios <- c("dirichlet15")
-
-lg_dirichlet15_mu_seed <- function(base_seed, design_id, replication, stream) {
-  as.integer((as.numeric(base_seed) + 1000003 * design_id +
-    1009 * replication + 10000019 * stream) %% 2147483647) + 1L
-}
 
 dirichlet15_alpha <- function(d) {
   d <- as.integer(d)
@@ -177,12 +141,6 @@ empty_results <- function() {
   )
 }
 
-write_atomic_csv <- function(x, path) {
-  temporary <- paste0(path, ".tmp.", Sys.getpid())
-  utils::write.csv(x, temporary, row.names = FALSE)
-  if (!file.rename(temporary, path)) stop(sprintf("Could not update '%s'.", path))
-}
-
 summarize_results <- function(x) {
   x <- x[x$status == "ok", , drop = FALSE]
   if (!nrow(x)) return(data.frame())
@@ -207,24 +165,6 @@ conforming <- function(x, derivative_mc_size) {
     x$derivative_method == "score_mc" &
     x$derivative_mc_size == as.integer(derivative_mc_size) &
     x$vhat_method == expected_vhat_method
-}
-
-write_status <- function(path, total, results, started, cores, derivative_mc_size) {
-  ok <- if (nrow(results)) conforming(results, derivative_mc_size) else logical()
-  per_job <- if (any(ok)) mean(results$elapsed_seconds[ok]) else NA_real_
-  remaining <- total - sum(ok)
-  eta <- if (is.finite(per_job)) per_job * remaining / cores else NA_real_
-  writeLines(c(
-    sprintf("updated: %s", format(Sys.time(), tz = "Europe/Madrid")),
-    sprintf("completed: %d/%d", sum(ok), total),
-    sprintf("pending: %d", remaining),
-    sprintf("elapsed_seconds: %.1f", as.numeric(difftime(Sys.time(), started, units = "secs"))),
-    sprintf("mean_seconds_per_conforming_job: %s", if (is.finite(per_job)) per_job else "NA"),
-    sprintf("eta_seconds: %s", if (is.finite(eta)) round(eta) else "NA"),
-    sprintf("ok: %d", sum(results$status == "ok")),
-    sprintf("errors: %d", sum(results$status == "error")),
-    sprintf("nonconforming: %d", sum(results$status == "nonconforming"))
-  ), path)
 }
 
 run_logistic_gaussian_dirichlet15_mu_only <- function(
@@ -327,9 +267,9 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
 
   run_one <- function(row) {
     began <- proc.time()[["elapsed"]]
-    data_seed <- lg_dirichlet15_mu_seed(base_seed, row$design_id, row$replication, 0L)
-    bootstrap_seed <- lg_dirichlet15_mu_seed(base_seed, row$design_id, row$replication, 1L)
-    derivative_seed <- lg_dirichlet15_mu_seed(base_seed, row$design_id, row$replication, 2L)
+    data_seed <- simulation_seed(base_seed, row$design_id, row$replication, 0L)
+    bootstrap_seed <- simulation_seed(base_seed, row$design_id, row$replication, 1L)
+    derivative_seed <- simulation_seed(base_seed, row$design_id, row$replication, 2L)
 
     base <- data.frame(
       scenario = as.character(row$scenario),
