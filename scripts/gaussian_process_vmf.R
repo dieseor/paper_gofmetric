@@ -621,7 +621,7 @@ simulate_empirical_process_vmf <- function(omega_grid, t_grid, n, mu, kappa,
             distance_matrix <- acos(dot_products)
           }
 
-          # Step 3: Compute empirical CDF (VECTORIZED like Normal case!)
+          # Step 3: Compute the empirical CDF
           # sapply over t_grid, each iteration computes colMeans
           F_hat_matrix <- sapply(t_grid_vec, function(t_val) {
             colMeans(distance_matrix <= t_val)
@@ -633,7 +633,7 @@ simulate_empirical_process_vmf <- function(omega_grid, t_grid, n, mu, kappa,
             # Composite null: estimate xi (vector) from sample; we use the
             # MLE function defined in R/utils.R.
             xi_hat <- compute_mle_xi(sample_data)
-            # Convert to mu_hat and kappa_hat placeholders
+            # Recover the fitted direction and concentration.
             kappa_hat <- sqrt(sum(xi_hat^2))
             mu_hat <- xi_hat / kappa_hat
             F_theoretical_local <- t(apply(omega_grid, 1, function(omega) {

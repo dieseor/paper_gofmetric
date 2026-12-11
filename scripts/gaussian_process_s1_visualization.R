@@ -2,15 +2,6 @@
 # S1 VISUALIZATION AND DIAGNOSTICS FOR THE LIMIT GAUSSIAN PROCESS
 # ============================================================================
 
-utils_path_s1 <- if (file.exists("utils.R")) {
-  "utils.R"
-} else if (file.exists(file.path("..", "utils.R"))) {
-  file.path("..", "utils.R")
-} else {
-  stop("Could not find utils.R in current directory or parent directory.")
-}
-source(utils_path_s1)
-
 vmf_gp_path_s1 <- if (file.exists(file.path("scripts", "gaussian_process_vmf.R"))) {
   file.path("scripts", "gaussian_process_vmf.R")
 } else if (file.exists("gaussian_process_vmf.R")) {
