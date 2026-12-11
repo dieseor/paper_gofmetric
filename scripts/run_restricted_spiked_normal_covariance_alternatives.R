@@ -229,15 +229,12 @@ empty_restricted_spiked_results <- function() {
     warning_message = character(), theta_true = character(), theta_norm_true = numeric(),
     u0 = character(), q = character(), lambda = numeric(), seed_data = integer(),
     seed_bootstrap = integer(), seed_derivative = integer(), theta_hat = character(),
-    lambda_hat = numeric(), sigma_eigen_max_error = numeric(), score_mean_norm = numeric(),
-    score_mean_max_abs = numeric(), ks_statistic = numeric(), cvm_statistic = numeric(),
+    lambda_hat = numeric(), sigma_eigen_max_error = numeric(),
+    ks_statistic = numeric(), cvm_statistic = numeric(),
     ks_pvalue = numeric(), cvm_pvalue = numeric(), ks_reject = logical(),
     cvm_reject = logical(), effective_bootstrap_method = character(),
-    fallback_to_reestimated = logical(), fast_backend = character(),
-    fast_kernel = character(), fast_fused = logical(), derivative_method = character(),
-    vhat_method = character(), sample_grid_mode = character(),
-    shared_sample_ks_cvm_cache = logical(), lightweight_ks_prep = logical(),
-    lightweight_cvm_prep = logical(), elapsed_seconds = numeric(),
+    fallback_to_reestimated = logical(), vhat_method = character(),
+    elapsed_seconds = numeric(),
     stringsAsFactors = FALSE
   )
 }
@@ -245,13 +242,8 @@ empty_restricted_spiked_results <- function() {
 restricted_spiked_conforming <- function(results) {
   results$status == "ok" &
     results$effective_bootstrap_method == "fast_multiplier" &
-    !results$fallback_to_reestimated & results$fast_backend == "cpp" &
-    results$fast_kernel == "contiguous_double" & results$fast_fused &
-    results$derivative_method == "score_mc" &
-    results$vhat_method == "restricted_spiked_analytic_fisher" &
-    results$sample_grid_mode == "sample_points_unique_distances" &
-    results$shared_sample_ks_cvm_cache & results$lightweight_ks_prep &
-    results$lightweight_cvm_prep
+    !results$fallback_to_reestimated &
+    results$vhat_method == "restricted_spiked_analytic_fisher"
 }
 
 restricted_spiked_summarize <- function(results) {
@@ -336,6 +328,7 @@ run_restricted_spiked_covariance_alternatives <- function(
   if (!all(required %in% names(existing))) {
     stop("Existing restricted-spiked results have an incompatible schema.")
   }
+  existing <- existing[required]
   if (nrow(existing) && anyDuplicated(restricted_spiked_design_key(
       existing, include_replication = TRUE))) {
     stop("Existing restricted-spiked results contain duplicate keys.")
@@ -410,37 +403,27 @@ run_restricted_spiked_covariance_alternatives <- function(
         }
       )
       fitted <- result$observed$theta_hat
-      score <- gofmetric:::restricted_spiked_normal_score_matrix(x, fitted)
       eig <- eigen(fitted$Sigma, symmetric = TRUE, only.values = TRUE)$values
       diagnostics <- result$diagnostics
       bootstrap <- result$bootstrap
       if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
         stop("restricted_spiked_normal: expected joint FAST without fallback.")
       }
-      runtime <- list(
-        effective_bootstrap_method = "fast_multiplier",
-        fallback_to_reestimated = bootstrap[["fallback"]],
-        fast_backend = "cpp",
-        fast_kernel = "contiguous_double",
-        fast_fused = TRUE,
-        derivative_method = "score_mc",
-        vhat_method = diagnostics[["vhat_method"]],
-        sample_grid_mode = "sample_points_unique_distances",
-        shared_sample_ks_cvm_cache = TRUE,
-        lightweight_ks_prep = TRUE,
-        lightweight_cvm_prep = TRUE
-      )
+      if (!identical(diagnostics$derivative_mc_size, as.integer(derivative_mc_size)) ||
+          !identical(diagnostics$derivative_mc_seed, derivative_seed)) {
+        stop("restricted_spiked_normal: incorrect Monte Carlo derivative configuration.")
+      }
       output <- cbind(base, data.frame(
         theta_hat = paste(fitted$theta, collapse = ";"), lambda_hat = fitted$lambda,
         sigma_eigen_max_error = max(abs(sort(eig) - sort(c(1 + fitted$lambda, rep(1, d - 1L))))),
-        score_mean_norm = sqrt(sum(colMeans(score)^2)),
-        score_mean_max_abs = max(abs(colMeans(score))),
         ks_statistic = result$inference$ks$observed,
         cvm_statistic = result$inference$cvm$observed,
         ks_pvalue = result$inference$ks$p_value,
         cvm_pvalue = result$inference$cvm$p_value,
         ks_reject = result$inference$ks$reject, cvm_reject = result$inference$cvm$reject,
-        runtime,
+        effective_bootstrap_method = "fast_multiplier",
+        fallback_to_reestimated = bootstrap$fallback,
+        vhat_method = diagnostics$vhat_method,
         elapsed_seconds = proc.time()[["elapsed"]] - elapsed_start,
         stringsAsFactors = FALSE
       ))
@@ -457,13 +440,10 @@ run_restricted_spiked_covariance_alternatives <- function(
     }, error = function(error) {
       failure <- cbind(base, data.frame(
         theta_hat = NA_character_, lambda_hat = NA_real_, sigma_eigen_max_error = NA_real_,
-        score_mean_norm = NA_real_, score_mean_max_abs = NA_real_, ks_statistic = NA_real_,
+        ks_statistic = NA_real_,
         cvm_statistic = NA_real_, ks_pvalue = NA_real_, cvm_pvalue = NA_real_,
         ks_reject = NA, cvm_reject = NA, effective_bootstrap_method = NA_character_,
-        fallback_to_reestimated = NA, fast_backend = NA_character_, fast_kernel = NA_character_,
-        fast_fused = NA, derivative_method = NA_character_, vhat_method = NA_character_,
-        sample_grid_mode = NA_character_, shared_sample_ks_cvm_cache = NA,
-        lightweight_ks_prep = NA, lightweight_cvm_prep = NA,
+        fallback_to_reestimated = NA, vhat_method = NA_character_,
         elapsed_seconds = proc.time()[["elapsed"]] - elapsed_start,
         stringsAsFactors = FALSE
       ))

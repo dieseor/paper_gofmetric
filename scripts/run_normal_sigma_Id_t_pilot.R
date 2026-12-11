@@ -88,11 +88,10 @@ empty_results <- function() {
     d = integer(), n = integer(), beta = numeric(), design_id = integer(), replication = integer(),
     status = character(), error_message = character(), warning_message = character(),
     seed_data = integer(), seed_bootstrap = integer(), seed_derivative = integer(),
-    mu_hat = character(), sigma_hat = numeric(), score_mean_norm = numeric(),
+    mu_hat = character(), sigma_hat = numeric(),
     ks_statistic = numeric(), cvm_statistic = numeric(), ks_pvalue = numeric(), cvm_pvalue = numeric(),
     ks_reject = logical(), cvm_reject = logical(), effective_bootstrap_method = character(),
-    fallback_to_reestimated = logical(), fast_backend = character(), fast_kernel = character(),
-    fast_fused = logical(), derivative_method = character(), derivative_mc_size = integer(),
+    fallback_to_reestimated = logical(), derivative_mc_size = integer(),
     vhat_method = character(), elapsed_seconds = numeric(), stringsAsFactors = FALSE
   )
 }
@@ -118,9 +117,7 @@ summarize_results <- function(x) {
 
 conforming <- function(x, derivative_mc_size) {
   x$status == "ok" & x$effective_bootstrap_method == "fast_multiplier" &
-    !x$fallback_to_reestimated & x$fast_backend == "cpp" &
-    x$fast_kernel == "contiguous_double" & x$fast_fused &
-    x$derivative_method == "score_mc" &
+    !x$fallback_to_reestimated &
     x$derivative_mc_size == as.integer(derivative_mc_size) &
     x$vhat_method == "normal_sigma_Id_analytic_fisher"
 }
@@ -185,7 +182,9 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
     }
   } else write_atomic_csv(manifest, manifest_path)
   results <- if (file.exists(results_path)) utils::read.csv(results_path, stringsAsFactors = FALSE) else empty_results()
-  if (!all(names(empty_results()) %in% names(results))) stop("Existing raw results have an incompatible schema.")
+  required <- names(empty_results())
+  if (!all(required %in% names(results))) stop("Existing raw results have an incompatible schema.")
+  results <- results[required]
   done <- if (nrow(results)) normal_sigma_Id_t_key(results[conforming(results, derivative_mc_size), , drop = FALSE]) else character()
   pending <- design[!normal_sigma_Id_t_key(design) %in% done, , drop = FALSE]
   started <- Sys.time()
@@ -221,29 +220,23 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
         }
       )
       theta_hat <- fit$observed$theta_hat
-      score <- gofmetric:::normal_sigma_Id_score_matrix(x, theta_hat)
       diagnostics <- fit$diagnostics
       bootstrap <- fit$bootstrap
       if (!identical(bootstrap[["used"]], "fast") || !identical(bootstrap[["fallback"]], FALSE)) {
         stop("normal_sigma_Id: expected joint FAST without fallback.")
       }
-      runtime <- list(
-        effective_bootstrap_method = "fast_multiplier",
-        fallback_to_reestimated = bootstrap[["fallback"]],
-        fast_backend = "cpp",
-        fast_kernel = "contiguous_double",
-        fast_fused = TRUE,
-        derivative_method = "score_mc",
-        derivative_mc_size = diagnostics[["derivative_mc_size"]],
-        vhat_method = diagnostics[["vhat_method"]]
-      )
+      if (!identical(diagnostics$derivative_mc_seed, derivative_seed)) {
+        stop("normal_sigma_Id: incorrect Monte Carlo derivative seed.")
+      }
       out <- cbind(base, data.frame(
         mu_hat = paste(theta_hat$mu, collapse = ";"), sigma_hat = theta_hat$sigma,
-        score_mean_norm = sqrt(sum(colMeans(score)^2)),
         ks_statistic = fit$inference$ks$observed, cvm_statistic = fit$inference$cvm$observed,
         ks_pvalue = fit$inference$ks$p_value, cvm_pvalue = fit$inference$cvm$p_value,
         ks_reject = fit$inference$ks$reject, cvm_reject = fit$inference$cvm$reject,
-        runtime,
+        effective_bootstrap_method = "fast_multiplier",
+        fallback_to_reestimated = bootstrap$fallback,
+        derivative_mc_size = diagnostics$derivative_mc_size,
+        vhat_method = diagnostics$vhat_method,
         elapsed_seconds = proc.time()[["elapsed"]] - began, stringsAsFactors = FALSE
       ))
       out$warning_message <- if (length(warnings)) paste(unique(warnings), collapse = " | ") else NA_character_
@@ -256,11 +249,10 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
       base$status <- "error"
       base$error_message <- conditionMessage(e)
       cbind(base, data.frame(
-        mu_hat = NA_character_, sigma_hat = NA_real_, score_mean_norm = NA_real_,
+        mu_hat = NA_character_, sigma_hat = NA_real_,
         ks_statistic = NA_real_, cvm_statistic = NA_real_, ks_pvalue = NA_real_, cvm_pvalue = NA_real_,
         ks_reject = NA, cvm_reject = NA, effective_bootstrap_method = NA_character_,
-        fallback_to_reestimated = NA, fast_backend = NA_character_, fast_kernel = NA_character_,
-        fast_fused = NA, derivative_method = NA_character_, derivative_mc_size = NA_integer_,
+        fallback_to_reestimated = NA, derivative_mc_size = NA_integer_,
         vhat_method = NA_character_, elapsed_seconds = proc.time()[["elapsed"]] - began,
         stringsAsFactors = FALSE
       ))

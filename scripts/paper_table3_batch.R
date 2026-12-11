@@ -44,7 +44,7 @@ run_paper_table3_batch <- function(bootstrap, entry_script,
     }
     file.path(output_root, "fast_batches")
   } else {
-    file.path(root, "slow_batches")
+    file.path(Sys.getenv("PAPER_SLOW_REESTIMATED_OUTPUT_DIR", unset = root), "slow_batches")
   }
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 

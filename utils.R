@@ -13,13 +13,6 @@ wrap_angle_2pi <- gofmetric:::wrap_angle_2pi
 dot_psi_xi <- gofmetric:::dot_psi_xi
 psi_xi <- gofmetric:::psi_xi
 sphere_distance_to_dot_threshold <- gofmetric:::sphere_distance_to_dot_threshold
-jp_normalize_unit_matrix <- gofmetric:::jp_normalize_unit_matrix
-jp_orthonormal_complement <- gofmetric:::jp_orthonormal_complement
-uniform_beta_mixture_cdf_y <- gofmetric:::uniform_beta_mixture_cdf_y
-uniform_beta_mixture_density_y <- gofmetric:::uniform_beta_mixture_density_y
-uniform_beta_mixture_normalize_theta <- gofmetric:::normalize_uniform_beta_mixture_theta
-small_circle_log_norm_constant <- gofmetric:::small_circle_log_norm_constant
-rotational_logsumexp2 <- gofmetric:::rotational_logsumexp2
 research_roots <- c(".", "..", "../..")
 research_root <- research_roots[file.exists(file.path(
   research_roots, "scripts", "research_only_helpers.R"))][1L]
