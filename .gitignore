@@ -89,3 +89,7 @@ CITATION.cff
 
 # Local diagnostics are never published.
 /local_diagnostics/
+
+# Generated manuscript figures and application reruns
+/paper/rendered/
+/real_data/reruns/
