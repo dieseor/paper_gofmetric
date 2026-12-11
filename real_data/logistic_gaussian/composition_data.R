@@ -419,32 +419,6 @@ load_first_available_dataset <- function(candidate_names, candidate_packages) {
   list(object = NULL, name = NA_character_, package = NA_character_, searched = searched)
 }
 
-infer_numeric_compositional_columns <- function(x_raw_df,
-                                                expected_D = NULL,
-                                                excluded_name_patterns = c("depth", "total", "count", "id", "site", "group", "class", "type", "category", "sex", "age", "bmi")) {
-  numeric_columns <- names(x_raw_df)[vapply(x_raw_df, is.numeric, logical(1))]
-  if (length(numeric_columns) == 0L) {
-    return(character(0))
-  }
-
-  keep <- rep(TRUE, length(numeric_columns))
-  lower_names <- tolower(numeric_columns)
-  for (pattern in excluded_name_patterns) {
-    keep <- keep & !grepl(pattern, lower_names, fixed = TRUE)
-  }
-  candidate_columns <- numeric_columns[keep]
-
-  if (!is.null(expected_D) && length(candidate_columns) >= expected_D) {
-    return(candidate_columns[seq_len(expected_D)])
-  }
-
-  if (length(candidate_columns) >= 2L) {
-    return(candidate_columns)
-  }
-
-  numeric_columns
-}
-
 apply_zero_replacement <- function(x, zero_replacement = NULL) {
   x <- as.matrix(x)
   if (is.null(zero_replacement) || !any(x == 0, na.rm = TRUE)) {
@@ -456,19 +430,6 @@ apply_zero_replacement <- function(x, zero_replacement = NULL) {
   n_zeros <- sum(x == 0, na.rm = TRUE)
   x[x == 0] <- zero_replacement
   list(x = x, n_zeros_replaced = n_zeros, zero_replacement = zero_replacement)
-}
-
-prepare_curated_metagenomic_placeholder <- function(name, spec) {
-  notes <- c(
-    spec$notes,
-    "Automatic retrieval from curatedMetagenomicData is intentionally conservative in this utility file.",
-    "If this row is marked not_found, implement or run the dataset-specific retrieval in the runner once the local Bioconductor objects are available."
-  )
-  make_not_found_data_prep(
-    name = name,
-    notes = notes,
-    searched = c("curatedMetagenomicData", spec$study %||% NA_character_)
-  )
 }
 
 close_composition_rows <- function(x) {
@@ -615,10 +576,6 @@ prepare_composition_dataset <- function(name) {
     ))
   }
 
-  if (identical(spec$source_type, "curated_metagenomic_data")) {
-    return(prepare_curated_metagenomic_placeholder(name, spec))
-  }
-
   if (identical(spec$source_type, "local_constructed")) {
     if (!is.function(spec$constructor)) {
       stop(sprintf("Dataset %s has source_type 'local_constructed' but no valid constructor.", name))
@@ -629,12 +586,7 @@ prepare_composition_dataset <- function(name) {
       name = name,
       searched = name
     )
-  } else if (identical(spec$source_type, "compositions_data")) {
-    loaded <- load_first_available_dataset(
-      candidate_names = spec$candidate_names,
-      candidate_packages = spec$candidate_packages
-    )
-  } else if (identical(spec$source_type, "search_r_packages")) {
+  } else if (spec$source_type %in% c("compositions_data", "search_r_packages")) {
     loaded <- load_first_available_dataset(
       candidate_names = spec$candidate_names,
       candidate_packages = spec$candidate_packages
@@ -655,25 +607,14 @@ prepare_composition_dataset <- function(name) {
   x_raw_df <- as.data.frame(x_raw, stringsAsFactors = FALSE)
 
   comp_columns <- spec$compositional_columns
-  if (is.null(comp_columns)) {
-    comp_columns <- infer_numeric_compositional_columns(
-      x_raw_df,
-      expected_D = spec$expected_D %||% NULL
-    )
-  }
   if (length(comp_columns) < 2L) {
     stop(sprintf("Dataset %s did not yield at least two compositional columns.", name))
   }
-
-  if (is.numeric(comp_columns)) {
-    x_comp_df <- x_raw_df[, comp_columns, drop = FALSE]
-  } else {
-    missing_columns <- setdiff(comp_columns, names(x_raw_df))
-    if (length(missing_columns) > 0L) {
-      stop(sprintf("Dataset %s is missing expected compositional columns: %s", name, paste(missing_columns, collapse = ", ")))
-    }
-    x_comp_df <- x_raw_df[, comp_columns, drop = FALSE]
+  missing_columns <- setdiff(comp_columns, names(x_raw_df))
+  if (length(missing_columns) > 0L) {
+    stop(sprintf("Dataset %s is missing expected compositional columns: %s", name, paste(missing_columns, collapse = ", ")))
   }
+  x_comp_df <- x_raw_df[, comp_columns, drop = FALSE]
 
   x_comp_numeric <- data.matrix(x_comp_df)
   if (!is.matrix(x_comp_numeric) || nrow(x_comp_numeric) == 0L || ncol(x_comp_numeric) < 2L) {
