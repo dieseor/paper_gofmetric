@@ -56,8 +56,6 @@ run_comets_uniform_beta <- function(args = commandArgs(trailingOnly = TRUE)) {
       seed = joint_seeds[[dataset]], gof_ks_observed = inference$ks$observed,
       gof_ks_p_value = inference$ks$p_value, gof_cvm_observed = inference$cvm$observed,
       gof_cvm_p_value = inference$cvm$p_value, bootstrap_method = result$bootstrap$used,
-      # The joint sample-grid route in main shares the preparation and fuses re-estimation.
-      shared_sample_ks_cvm_cache = TRUE, reestimated_fuse_ks_cvm_effective = TRUE,
       elapsed_seconds = elapsed_seconds, mu_1 = theta$mu[[1L]], mu_2 = theta$mu[[2L]],
       mu_3 = theta$mu[[3L]], weight_uniform = theta$weight_uniform, alpha = theta$alpha, beta = theta$beta
     )

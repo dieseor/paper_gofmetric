@@ -154,7 +154,7 @@ generate_section6_sample <- function(design_row) {
 }
 
 run_section6_bootstrap <- function(design_row, x, B, seed, derivative_seed = NULL,
-                                   derivative_mc_size = 10000L, cvm_block_size = 50L,
+                                   derivative_mc_size = 10000L,
                                    derivative_method = "score_mc",
                                    n_cores = 1L) {
   family <- as.character(design_row$family)
@@ -199,7 +199,7 @@ empty_section6_results <- function() {
   )
 }
 
-run_section6_job <- function(job, B, base_seed, derivative_mc_size, cvm_block_size,
+run_section6_job <- function(job, B, base_seed, derivative_mc_size,
                              derivative_method = "score_mc") {
   started <- proc.time()[["elapsed"]]
   data_seed <- section6_seed(base_seed, job$design_id, job$rep, 0L)
@@ -221,7 +221,7 @@ run_section6_job <- function(job, B, base_seed, derivative_mc_size, cvm_block_si
     x <- generate_section6_sample(job)
     fit <- run_section6_bootstrap(
       job, x, B, bootstrap_seed, derivative_seed, derivative_mc_size,
-      cvm_block_size, derivative_method = derivative_method
+      derivative_method = derivative_method
     )
     out <- section6_inference(out, fit)
     out
@@ -331,13 +331,12 @@ section6_design_key <- function(x, include_rep = FALSE) {
 section6_validate_manifest_design <- function(manifest_path, design, M, B,
                                               base_seed,
                                               derivative_mc_size,
-                                              cvm_block_size,
                                               derivative_method = "score_mc") {
   if (!file.exists(manifest_path)) return(invisible(TRUE))
   manifest <- utils::read.csv(manifest_path, stringsAsFactors = FALSE)
   required <- c(
     "scenario", "d", "n", "beta", "M", "B", "base_seed",
-    "cvm_block_size", "ks_grid",
+    "ks_grid",
     "fast_multiplier_backend", "fast_multiplier_cpp_kernel", "fused_ks_cvm_kernel"
   )
   if (!is.null(derivative_mc_size)) required <- c(required, "derivative_mc_size")
@@ -361,9 +360,6 @@ section6_validate_manifest_design <- function(manifest_path, design, M, B,
           rep.int("score_mc", nrow(manifest))
         }
       ) == as.character(derivative_method)
-    ),
-    cvm_block_size = all(
-      as.integer(manifest$cvm_block_size) == as.integer(cvm_block_size)
     ),
     ks_grid = all(as.character(manifest$ks_grid) == "sample_unique_distances"),
     fast_multiplier_backend = all(
@@ -389,12 +385,11 @@ section6_validate_manifest_design <- function(manifest_path, design, M, B,
 }
 
 section6_make_manifest <- function(design, M, B, cores, base_seed,
-                                   derivative_mc_size, cvm_block_size,
+                                   derivative_mc_size,
                                    derivative_method = "score_mc") {
   transform(design,
     M = as.integer(M), B = as.integer(B), cores = as.integer(cores),
     base_seed = as.integer(base_seed), derivative_mc_size = as.integer(derivative_mc_size),
-    cvm_block_size = as.integer(cvm_block_size),
     derivative_method = as.character(derivative_method),
     ks_grid = "sample_unique_distances", bootstrap_method = "fast_multiplier",
     fast_multiplier_backend = "cpp",
@@ -403,10 +398,6 @@ section6_make_manifest <- function(design, M, B, cores, base_seed,
   )
 }
 
-# Copy only completed, verifiably conforming rows into a fresh directory whose
-# manifest matches the requested design.  This is deliberately non-destructive:
-# the source directory is never modified, and ambiguous duplicate replications
-# cause an error instead of being silently chosen.
 summarize_section6_results <- function(results) {
   ok <- results[results$status == "ok", , drop = FALSE]
   if (nrow(ok) == 0L) return(data.frame())
@@ -451,14 +442,9 @@ section6_progress <- function(completed, total, started, results, cores, width =
   flush.console()
 }
 
-# A forked worker queue provides one shared job queue.  Whenever a worker
-# returns a replication, a fresh worker is immediately given the next one.
-# Hence heterogeneous n values cannot strand workers at the end of a static
-# batch. Results are checkpointed in small groups. `mcparallel` is used rather
-# than a socket cluster so this also works on macOS installations that disallow
-# opening a local server socket.
+# Refill each worker slot as soon as its replication finishes.
 section6_run_dynamic_queue <- function(pending, B, base_seed,
-                                       derivative_mc_size, cvm_block_size,
+                                       derivative_mc_size,
                                        derivative_method,
                                        cores, checkpoint_results,
                                        on_checkpoint, on_progress) {
@@ -476,7 +462,7 @@ section6_run_dynamic_queue <- function(pending, B, base_seed,
   submit <- function(index) {
     process <- parallel::mcparallel(
       run_section6_job(pending[index, , drop = FALSE], B, base_seed,
-                       derivative_mc_size, cvm_block_size, derivative_method),
+                       derivative_mc_size, derivative_method),
       mc.set.seed = FALSE, silent = TRUE
     )
     active[[as.character(process$pid)]] <<- process
@@ -520,7 +506,6 @@ run_section6_family <- function(family,
                                 cores = 8L,
                                 base_seed = 20260727L,
                                 derivative_mc_size = 10000L,
-                                cvm_block_size = 50L,
                                 derivative_method = "score_mc",
                                 checkpoint_results = 64L,
                                 show_progress = TRUE,
@@ -556,12 +541,11 @@ run_section6_family <- function(family,
     manifest_path, design, M = M, B = B,
     base_seed = base_seed,
     derivative_mc_size = derivative_mc_size,
-    cvm_block_size = cvm_block_size,
     derivative_method = derivative_method
   )
   if (!file.exists(manifest_path)) {
     section6_write_atomic_csv(section6_make_manifest(
-      design, M, B, cores, base_seed, derivative_mc_size, cvm_block_size,
+      design, M, B, cores, base_seed, derivative_mc_size,
       derivative_method = derivative_method
     ), manifest_path)
   }
@@ -587,7 +571,7 @@ run_section6_family <- function(family,
 
   section6_run_dynamic_queue(
     pending = pending, B = B, base_seed = base_seed,
-    derivative_mc_size = derivative_mc_size, cvm_block_size = cvm_block_size,
+    derivative_mc_size = derivative_mc_size,
     derivative_method = derivative_method,
     cores = cores, checkpoint_results = checkpoint_results,
     on_checkpoint = function(rows, finished) {
@@ -628,7 +612,6 @@ if (sys.nframe() == 0L) {
     cores = as.integer(args$cores %||% 8L),
     base_seed = as.integer(args$seed %||% 20260727L),
     derivative_mc_size = as.integer(args$derivative_mc_size %||% 10000L),
-    cvm_block_size = as.integer(args$cvm_block_size %||% 50L),
     derivative_method = tolower(as.character(args$derivative_method %||% "score_mc")),
     scenarios = if (is.null(args$scenarios)) NULL else parse_section6_csv(args$scenarios, NULL, "character")
   )

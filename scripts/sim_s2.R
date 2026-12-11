@@ -1,11 +1,10 @@
 #!/usr/bin/env Rscript
 
-# Resumable GOF pilot for the normal-sigma-Id versus multivariate-t scenario:
+# Normal versus standardized multivariate t.
 #
 #   P_beta = (1-beta) N_d(0, I_d) + beta T_{nu,d}^{std}.
 #
 # The fitted null is N_d(mu, sigma^2 I_d), with the normal-sigma-Id adapter.
-# It does not modify the unrestricted multivariate-normal experiment runner.
 
 source("scripts/simulation_helpers.R", local = TRUE)
 
@@ -109,20 +108,19 @@ write_status <- function(path, total, results, started, cores, derivative_mc_siz
   ), path)
 }
 
-run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
+run_normal_sigma_Id_t <- function(output_dir, M = 100L, B = 499L,
                                            dimensions = 5L,
                                            n_values = c(50L, 100L, 200L, 400L),
                                            beta_values = c(0, 0.5, 1), nu = 3,
                                            derivative_mc_size = 10000L,
-                                           cvm_block_size = 50L,
-                                           cache_corrections = "auto", cores = 10L,
+                                           cores = 10L,
                                            checkpoint_results = 100L,
                                            base_seed = 20260825L,
                                            show_progress = TRUE) {
   if (nu <= 2 || any(dimensions < 2L) || any(n_values < 2L) ||
       any(beta_values < 0 | beta_values > 1) || M < 1L || B < 1L ||
-      derivative_mc_size < 1L || cvm_block_size < 1L || cores < 1L || checkpoint_results < 1L) {
-    stop("Invalid normal-sigma-Id t pilot settings.")
+      derivative_mc_size < 1L || cores < 1L || checkpoint_results < 1L) {
+    stop("Invalid normal-sigma-Id t settings.")
   }
   if (.Platform$OS.type != "unix" && cores > 1L) stop("Outer parallelism requires a Unix platform.")
   design <- normal_sigma_Id_t_design(dimensions, n_values, beta_values, M)
@@ -130,12 +128,10 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
   manifest <- transform(
     manifest, M = as.integer(M), B = as.integer(B), nu = as.numeric(nu),
     base_seed = as.integer(base_seed), derivative_mc_size = as.integer(derivative_mc_size),
-    cvm_block_size = as.integer(cvm_block_size), null_model = "N_d(mu,sigma^2 I_d)",
-    alternative = "standardized_multivariate_t", derivative_method = "score_mc",
+    null_model = "N_d(mu,sigma^2 I_d)", alternative = "standardized_multivariate_t", derivative_method = "score_mc",
     statistics = "ks,cvm", ks_grid = "sample_points_unique_distances",
     bootstrap_method = "fast_multiplier", fast_backend = "cpp",
-    fast_kernel = "contiguous_double", fast_fused = TRUE,
-    fast_cache_corrections = as.character(cache_corrections)
+    fast_kernel = "contiguous_double", fast_fused = TRUE
   )
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   lock <- file.path(output_dir, ".normal_sigma_Id_t.lock")
@@ -147,6 +143,7 @@ run_normal_sigma_Id_t_pilot <- function(output_dir, M = 100L, B = 499L,
   status_path <- file.path(output_dir, "progress_status.txt")
   if (file.exists(manifest_path)) {
     old <- utils::read.csv(manifest_path, stringsAsFactors = FALSE)
+    old <- old[setdiff(names(old), c("cvm_block_size", "fast_cache_corrections"))]
     if (!isTRUE(all.equal(old, manifest, check.attributes = FALSE))) {
       stop("Existing manifest is incompatible; use a new output directory.")
     }
@@ -261,15 +258,13 @@ if (sys.nframe() == 0L) {
     "simulation_results", "section6_new_scenarios",
     sprintf("pilot_normal_sigma_Id_t_d5_nu3_M%d_B%d_scoremc_Nderiv10000", M, B)
   ))
-  run_normal_sigma_Id_t_pilot(
+  run_normal_sigma_Id_t(
     output_dir = output_dir, M = M, B = B,
     dimensions = parse_csv(args$dimensions, 5L, integer = TRUE),
     n_values = parse_csv(args$n_values %||% args$n, c(50L, 100L, 200L, 400L), integer = TRUE),
     beta_values = parse_csv(args$beta_values %||% args$betas, c(0, 0.5, 1)),
     nu = as.numeric(args$nu %||% 3),
     derivative_mc_size = as.integer(args$derivative_mc_size %||% 10000L),
-    cvm_block_size = as.integer(args$cvm_block_size %||% 50L),
-    cache_corrections = tolower(as.character(args$cache_corrections %||% "auto")),
     cores = as.integer(args$cores %||% 10L),
     checkpoint_results = as.integer(args$checkpoint_results %||% 100L),
     base_seed = as.integer(args$seed %||% 20260825L),

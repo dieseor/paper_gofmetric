@@ -1,9 +1,6 @@
 #!/usr/bin/env Rscript
 
-# Resumable Section 6 pilot for the orthogonal vMF mixture when the null is
-# {vMF(mu, kappa): mu in S^d}, with kappa fixed and only mu estimated.
-# This runner and R/vmf_fixed_kappa_model_spec.R are isolated from the
-# existing vMF model, which still estimates xi = kappa * mu.
+# Orthogonal vMF mixture with fixed kappa and estimated mean direction.
 
 Sys.setenv(
   OMP_NUM_THREADS = "1",
@@ -86,7 +83,7 @@ vmf_mu_only_empty_results <- function() {
   output
 }
 
-vmf_mu_only_fixed_kappa_job <- function(job, B, base_seed, cvm_block_size) {
+vmf_mu_only_fixed_kappa_job <- function(job, B, base_seed) {
   started <- proc.time()[["elapsed"]]
   data_seed <- section6_seed(base_seed, job$design_id, job$rep, 0L)
   bootstrap_seed <- section6_seed(base_seed, job$design_id, job$rep, 1L)
@@ -129,10 +126,10 @@ summarize_vmf_mu_only_results <- function(results) {
   )))
 }
 
-vmf_mu_only_validate_manifest <- function(path, design, M, B, seed, cvm_block_size) {
+vmf_mu_only_validate_manifest <- function(path, design, M, B, seed) {
   if (!file.exists(path)) return(invisible(TRUE))
   manifest <- utils::read.csv(path, stringsAsFactors = FALSE)
-  required <- c("scenario", "kappa", "d", "n", "beta", "M", "B", "base_seed", "cvm_block_size",
+  required <- c("scenario", "kappa", "d", "n", "beta", "M", "B", "base_seed",
                 "unknown_param", "derivative_method", "ks_grid", "bootstrap_method",
                 "fast_multiplier_backend", "fast_multiplier_cpp_kernel", "fused_ks_cvm_kernel")
   if (!all(required %in% names(manifest))) {
@@ -149,7 +146,6 @@ vmf_mu_only_validate_manifest <- function(path, design, M, B, seed, cvm_block_si
   controls_match <- all(as.integer(saved$M) == as.integer(M)) &&
     all(as.integer(saved$B) == as.integer(B)) &&
     all(as.integer(saved$base_seed) == as.integer(seed)) &&
-    all(as.integer(saved$cvm_block_size) == as.integer(cvm_block_size)) &&
     all(saved$unknown_param == "mu_fixed_kappa") &&
     all(saved$derivative_method == "quadrature") &&
     all(saved$ks_grid == "sample_unique_distances") &&
@@ -163,7 +159,7 @@ vmf_mu_only_validate_manifest <- function(path, design, M, B, seed, cvm_block_si
   invisible(TRUE)
 }
 
-run_vmf_mu_only_fixed_kappa_pilot <- function(
+run_vmf_mu_only_fixed_kappa <- function(
     output_dir,
     kappa_values = c(1, 2),
     dimensions = c(2L, 5L),
@@ -173,7 +169,6 @@ run_vmf_mu_only_fixed_kappa_pilot <- function(
     B = 1000L,
     cores = 6L,
     seed = 20260907L,
-    cvm_block_size = 50L,
     checkpoint_results = 12L,
     show_progress = TRUE) {
   cores <- as.integer(cores)
@@ -193,14 +188,14 @@ run_vmf_mu_only_fixed_kappa_pilot <- function(
   results_path <- file.path(output_dir, "raw_results.csv")
   summary_path <- file.path(output_dir, "summary.csv")
   status_path <- file.path(output_dir, "progress_status.txt")
-  vmf_mu_only_validate_manifest(manifest_path, design, M, B, seed, cvm_block_size)
+  vmf_mu_only_validate_manifest(manifest_path, design, M, B, seed)
   if (!file.exists(manifest_path)) {
     manifest <- transform(
       design, M = M, B = B, cores = cores, base_seed = as.integer(seed),
       unknown_param = "mu_fixed_kappa", derivative_method = "quadrature",
       ks_grid = "sample_unique_distances", bootstrap_method = "fast_multiplier",
       fast_multiplier_backend = "cpp", fast_multiplier_cpp_kernel = "contiguous_double",
-      fused_ks_cvm_kernel = TRUE, cvm_block_size = cvm_block_size
+      fused_ks_cvm_kernel = TRUE
     )
     section6_write_atomic_csv(manifest, manifest_path)
   }
@@ -233,7 +228,7 @@ run_vmf_mu_only_fixed_kappa_pilot <- function(
   }, add = TRUE)
   submit <- function(index) {
     process <- parallel::mcparallel(
-      vmf_mu_only_fixed_kappa_job(pending[index, , drop = FALSE], B, seed, cvm_block_size),
+      vmf_mu_only_fixed_kappa_job(pending[index, , drop = FALSE], B, seed),
       mc.set.seed = FALSE, silent = TRUE
     )
     active[[as.character(process$pid)]] <<- process
@@ -275,7 +270,7 @@ run_vmf_mu_only_fixed_kappa_pilot <- function(
 }
 
 if (sys.nframe() == 0L) {
-  run_vmf_mu_only_fixed_kappa_pilot(
+  run_vmf_mu_only_fixed_kappa(
     output_dir = vmf_mu_only_arg(
       "output_dir",
       "simulation_results/section6_new_scenarios/pilot_vmf_31_orthogonal_mu_only_kappa1_2_M100_B1000"
@@ -288,7 +283,6 @@ if (sys.nframe() == 0L) {
     B = as.integer(vmf_mu_only_arg("B", "1000")),
     cores = as.integer(vmf_mu_only_arg("cores", "6")),
     seed = as.integer(vmf_mu_only_arg("seed", "20260907")),
-    cvm_block_size = as.integer(vmf_mu_only_arg("cvm_block_size", "50")),
     checkpoint_results = as.integer(vmf_mu_only_arg("checkpoint_results", "12")),
     show_progress = !identical(tolower(vmf_mu_only_arg("show_progress", "true")), "false")
   )

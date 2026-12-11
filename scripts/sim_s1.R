@@ -103,7 +103,7 @@ restricted_spiked_seed <- function(base_seed, design_id, replication, stream = 0
 }
 
 restricted_spiked_manifest <- function(design, M, B, base_seed, lambda,
-                                        derivative_mc_size, cvm_block_size) {
+                                        derivative_mc_size) {
   combinations <- unique(design[c(
     "mean_config", "mean_config_id", "d", "n", "beta", "design_id"
   )])
@@ -118,7 +118,7 @@ restricted_spiked_manifest <- function(design, M, B, base_seed, lambda,
     ks_cvm_sample_grid_shared = TRUE, statistics = "ks,cvm",
     bootstrap_method = "fast_multiplier", fast_backend = "cpp",
     fast_kernel = "contiguous_double", fast_fused = TRUE,
-    cvm_block_size = as.integer(cvm_block_size), fallback_allowed = FALSE
+    fallback_allowed = FALSE
   )
 }
 
@@ -263,16 +263,16 @@ run_restricted_spiked_covariance_alternatives <- function(
     mean_config, output_dir, M = 1000L, B = 5000L,
     dimensions = c(2L, 5L), n_values = c(50L, 100L, 200L, 400L),
     beta_values = c(0, 0.25, 0.5, 1), lambda = 2,
-    derivative_mc_size = 10000L, cvm_block_size = 50L, cores = 4L,
+    derivative_mc_size = 10000L, cores = 4L,
     checkpoint_results = 2000L, base_seed = NULL, show_progress = TRUE) {
   if (is.null(base_seed)) base_seed <- restricted_spiked_default_seed(mean_config)
   numeric_settings <- c(M, B, dimensions, n_values, beta_values, lambda,
-                        derivative_mc_size, cvm_block_size, cores,
+                        derivative_mc_size, cores,
                         checkpoint_results, base_seed)
   if (any(!is.finite(numeric_settings)) || M < 1L || B < 1L ||
       any(dimensions < 2L) || any(n_values < 2L) ||
       any(beta_values < 0 | beta_values > 1) || lambda <= 0 ||
-      derivative_mc_size < 1L || cvm_block_size < 1L || cores < 1L ||
+      derivative_mc_size < 1L || cores < 1L ||
       checkpoint_results < 1L) {
     stop("Invalid restricted-spiked experiment settings.")
   }
@@ -284,7 +284,7 @@ run_restricted_spiked_covariance_alternatives <- function(
     mean_config, dimensions, n_values, beta_values, M
   )
   expected_manifest <- restricted_spiked_manifest(
-    design, M, B, base_seed, lambda, derivative_mc_size, cvm_block_size
+    design, M, B, base_seed, lambda, derivative_mc_size
   )
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   lock <- restricted_spiked_acquire_lock(output_dir)
@@ -499,7 +499,6 @@ if (sys.nframe() == 0L) {
                                                c(0, 0.25, 0.5, 1)),
     lambda = as.numeric(args$lambda %||% 2),
     derivative_mc_size = derivative_mc_size,
-    cvm_block_size = as.integer(args$cvm_block_size %||% 50L),
     cores = as.integer(args$cores %||% 4L),
     checkpoint_results = as.integer(args$checkpoint_results %||% 2000L),
     base_seed = as.integer(args$seed %||% restricted_spiked_default_seed(mean_config)),

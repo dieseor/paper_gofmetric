@@ -63,7 +63,7 @@ for d_nu in 2:3 5:6; do
     for beta in "${betas[@]}"; do
       campaign 2 "$section6/final_normal_sigma_Id_t_d${d}_nu${nu}_n${n//,/_}_M1000_B1000_beta${beta/./p}_Nderiv10000" \
         scripts/sim_s2.R --dimensions="$d" --nu="$nu" --n_values="$n" --beta_values="$beta" \
-        --M=1000 --B=1000 --derivative_mc_size=10000 --cache_corrections=auto --seed=20260728
+        --M=1000 --B=1000 --derivative_mc_size=10000 --seed=20260728
     done
   done
 done

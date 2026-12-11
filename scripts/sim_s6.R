@@ -13,7 +13,7 @@ source("scripts/sim_hvmf.R", local = TRUE)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
-pilot_arg <- function(name, default = NULL) {
+s6_arg <- function(name, default = NULL) {
   prefix <- paste0("--", name, "=")
   values <- commandArgs(trailingOnly = TRUE)
   values <- values[startsWith(values, prefix)]
@@ -21,9 +21,9 @@ pilot_arg <- function(name, default = NULL) {
   substring(values[[length(values)]], nchar(prefix) + 1L)
 }
 
-pilot_csv <- function(name, default, type = c("integer", "numeric")) {
+s6_csv <- function(name, default, type = c("integer", "numeric")) {
   type <- match.arg(type)
-  raw <- pilot_arg(name, NULL)
+  raw <- s6_arg(name, NULL)
   if (is.null(raw) || !nzchar(raw)) return(default)
   values <- strsplit(raw, ",", fixed = TRUE)[[1L]]
   values <- trimws(values)
@@ -97,7 +97,7 @@ generate_s6_sample <- function(job) {
   x
 }
 
-fixed_kappa_job <- function(job, B, base_seed, cvm_block_size) {
+fixed_kappa_job <- function(job, B, base_seed) {
   started <- proc.time()[["elapsed"]]
   data_seed <- section6_seed(base_seed, job$design_id, job$rep, 0L)
   bootstrap_seed <- section6_seed(base_seed, job$design_id, job$rep, 1L)
@@ -126,10 +126,10 @@ fixed_kappa_job <- function(job, B, base_seed, cvm_block_size) {
   out
 }
 
-run_fixed_kappa_pilot <- function(output_dir, dimensions = c(2L, 5L),
+run_s6 <- function(output_dir, dimensions = c(2L, 5L),
                                   n_values = c(50L, 100L, 200L, 400L),
                                   beta_values = c(0, 0.5, 1), M = 100L, B = 1000L,
-                                  cores = 6L, seed = 20260831L, cvm_block_size = 50L,
+                                  cores = 6L, seed = 20260831L,
                                   checkpoint_results = 12L,
                                   scenario_type = s6_scenarios) {
   scenario_type <- match.arg(scenario_type)
@@ -146,7 +146,7 @@ run_fixed_kappa_pilot <- function(output_dir, dimensions = c(2L, 5L),
   if (file.exists(manifest_path)) {
     section6_validate_manifest_design(
       manifest_path, design, M, B, base_seed = seed, derivative_mc_size = NULL,
-      cvm_block_size = cvm_block_size, derivative_method = "quadrature"
+      derivative_method = "quadrature"
     )
     saved <- utils::read.csv(manifest_path, stringsAsFactors = FALSE)
     saved <- saved[order(saved$design_id), , drop = FALSE]
@@ -169,8 +169,8 @@ run_fixed_kappa_pilot <- function(output_dir, dimensions = c(2L, 5L),
     manifest <- transform(design, M = as.integer(M), B = as.integer(B), cores = as.integer(cores),
       base_seed = as.integer(seed), derivative_method = "quadrature", ks_grid = "sample_unique_distances",
       bootstrap_method = "fast_multiplier", fast_multiplier_backend = "cpp",
-      fast_multiplier_cpp_kernel = "contiguous_double", fused_ks_cvm_kernel = TRUE,
-      cvm_block_size = as.integer(cvm_block_size))
+      fast_multiplier_cpp_kernel = "contiguous_double", fused_ks_cvm_kernel = TRUE
+    )
     section6_write_atomic_csv(manifest, manifest_path)
   }
   existing <- if (file.exists(results_path)) utils::read.csv(results_path, stringsAsFactors = FALSE) else empty_section6_results()
@@ -187,7 +187,7 @@ run_fixed_kappa_pilot <- function(output_dir, dimensions = c(2L, 5L),
   }
   for (start in seq.int(1L, nrow(pending), by = as.integer(checkpoint_results))) {
     index <- start:min(start + as.integer(checkpoint_results) - 1L, nrow(pending))
-    rows <- parallel::mclapply(index, function(i) fixed_kappa_job(pending[i, , drop = FALSE], B, seed, cvm_block_size),
+    rows <- parallel::mclapply(index, function(i) fixed_kappa_job(pending[i, , drop = FALSE], B, seed),
       mc.cores = min(as.integer(cores), length(index)), mc.preschedule = FALSE)
     existing <- rbind(existing, do.call(rbind, rows))
     existing <- existing[order(existing$design_id, existing$rep), , drop = FALSE]
@@ -201,15 +201,14 @@ run_fixed_kappa_pilot <- function(output_dir, dimensions = c(2L, 5L),
 }
 
 if (sys.nframe() == 0L) {
-  run_fixed_kappa_pilot(
-    output_dir = pilot_arg("output_dir", "simulation_results/section6_new_scenarios/pilot_s6_projected_normal_M100_B1000"),
-    scenario_type = tolower(as.character(pilot_arg("scenario_type", "projected_normal_mean_d"))),
-    dimensions = pilot_csv("dimensions", c(2L, 5L), "integer"),
-    n_values = pilot_csv("n_values", c(50L, 100L, 200L, 400L), "integer"),
-    beta_values = pilot_csv("beta_values", c(0, 0.5, 1), "numeric"),
-    M = as.integer(pilot_arg("M", "100")), B = as.integer(pilot_arg("B", "1000")),
-    cores = as.integer(pilot_arg("cores", "6")), seed = as.integer(pilot_arg("seed", "20260831")),
-    cvm_block_size = as.integer(pilot_arg("cvm_block_size", "50")),
-    checkpoint_results = as.integer(pilot_arg("checkpoint_results", "12"))
+  run_s6(
+    output_dir = s6_arg("output_dir", "simulation_results/section6_new_scenarios/pilot_s6_projected_normal_M100_B1000"),
+    scenario_type = tolower(as.character(s6_arg("scenario_type", "projected_normal_mean_d"))),
+    dimensions = s6_csv("dimensions", c(2L, 5L), "integer"),
+    n_values = s6_csv("n_values", c(50L, 100L, 200L, 400L), "integer"),
+    beta_values = s6_csv("beta_values", c(0, 0.5, 1), "numeric"),
+    M = as.integer(s6_arg("M", "100")), B = as.integer(s6_arg("B", "1000")),
+    cores = as.integer(s6_arg("cores", "6")), seed = as.integer(s6_arg("seed", "20260831")),
+    checkpoint_results = as.integer(s6_arg("checkpoint_results", "12"))
   )
 }

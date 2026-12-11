@@ -10,10 +10,6 @@
 #            + beta Dirichlet(1.5,...,1.5),
 # where the Dirichlet distribution has d+1 components.
 #
-# This runner deliberately uses the existing Logistic-Gaussian mu-only
-# bootstrap implementation. It does not modify the AR(1) t4 scenario,
-# the sigma-shape adapter, or any production runner.
-
 Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
 
 source("scripts/simulation_helpers.R", local = TRUE)
@@ -43,10 +39,7 @@ r_dirichlet15 <- function(n, d) {
   )
 }
 
-generate_lg_dirichlet15_mu_sample <- function(scenario, n, d, beta,
-                                            nu = 4,
-                                            t_standardized = TRUE,
-                                            dirichlet_concentration_multiplier = 1) {
+generate_lg_dirichlet15_mu_sample <- function(scenario, n, d, beta) {
   scenario <- match.arg(scenario, lg_dirichlet15_mu_scenarios)
   n <- as.integer(n)
   d <- as.integer(d)
@@ -130,12 +123,12 @@ empty_results <- function() {
     design_id = integer(), replication = integer(),
     status = character(), error_message = character(), warning_message = character(),
     seed_data = integer(), seed_bootstrap = integer(), seed_derivative = integer(),
-    mu_hat = character(), sigma_hat = numeric(), score_mean_norm = numeric(),
+    mu_hat = character(),
     ks_statistic = numeric(), cvm_statistic = numeric(),
     ks_pvalue = numeric(), cvm_pvalue = numeric(),
     ks_reject = logical(), cvm_reject = logical(),
     effective_bootstrap_method = character(), fallback_to_reestimated = logical(),
-    derivative_method = character(), derivative_mc_size = integer(),
+    derivative_mc_size = integer(),
     vhat_method = character(), elapsed_seconds = numeric(),
     stringsAsFactors = FALSE
   )
@@ -162,7 +155,6 @@ conforming <- function(x, derivative_mc_size) {
   x$status == "ok" &
     x$effective_bootstrap_method == "fast" &
     !x$fallback_to_reestimated &
-    x$derivative_method == "score_mc" &
     x$derivative_mc_size == as.integer(derivative_mc_size) &
     x$vhat_method == expected_vhat_method
 }
@@ -175,11 +167,7 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
     n_values = c(50L, 100L, 200L, 400L),
     beta_values = c(0, 0.25, 0.5, 1),
     scenarios = c("dirichlet15"),
-    nu = 4,
-    t_standardized = TRUE,
-    dirichlet_concentration_multiplier = 1,
     derivative_mc_size = 10000L,
-    cvm_block_size = 50L,
     cores = 4L,
     checkpoint_results = 100L,
     base_seed = 20260826L,
@@ -188,11 +176,11 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
     stop("Use replication-2026-12 for exploratory scenarios.")
   }
 
-  if (nu <= 2 || any(dimensions < 1L) || any(n_values < 2L) ||
+  if (any(dimensions < 1L) || any(n_values < 2L) ||
       any(beta_values < 0 | beta_values > 1) || M < 1L || B < 1L ||
-      derivative_mc_size < 1L || cvm_block_size < 1L || cores < 1L ||
-      checkpoint_results < 1L || dirichlet_concentration_multiplier <= 0) {
-    stop("Invalid Logistic-Gaussian sigma-shape scenario settings.")
+      derivative_mc_size < 1L || cores < 1L ||
+      checkpoint_results < 1L) {
+    stop("Invalid Logistic-Gaussian Dirichlet scenario settings.")
   }
   if (.Platform$OS.type != "unix" && cores > 1L) {
     stop("Outer parallelism requires a Unix platform.")
@@ -212,7 +200,6 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
     dirichlet_alpha = "1.5,...,1.5",
     base_seed = as.integer(base_seed),
     derivative_mc_size = as.integer(derivative_mc_size),
-    cvm_block_size = as.integer(cvm_block_size),
     null_model = "LG(mu,I_d)",
     estimated_parameters = "mu",
     data_generating_null = "LG(0,I_d)",
@@ -241,6 +228,7 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
 
   if (file.exists(manifest_path)) {
     old <- utils::read.csv(manifest_path, stringsAsFactors = FALSE)
+    old <- old[setdiff(names(old), "cvm_block_size")]
     if (!isTRUE(all.equal(old, manifest, check.attributes = FALSE))) {
       stop("Existing manifest is incompatible; use a new output directory.")
     }
@@ -256,6 +244,8 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
   if (!all(names(empty_results()) %in% names(results))) {
     stop("Existing raw results have an incompatible schema.")
   }
+
+  results <- results[names(empty_results())]
 
   done <- if (nrow(results)) {
     lg_dirichlet15_mu_key(results[conforming(results, derivative_mc_size), , drop = FALSE])
@@ -315,21 +305,15 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
       )
 
       theta_hat <- fit$observed$theta_hat
-      z <- gofmetric:::logistic_gaussian_ilr_matrix(x)
-      score <- sweep(z, 2L, theta_hat$mu_ilr, FUN = "-")
-      sigma_hat <- 1
-          diagnostics <- fit$diagnostics
+      diagnostics <- fit$diagnostics
       runtime <- list(
         effective_bootstrap_method = fit$bootstrap$used,
         fallback_to_reestimated = fit$bootstrap$fallback,
-        derivative_method = "score_mc",
         derivative_mc_size = diagnostics$derivative_mc_size,
         vhat_method = diagnostics$vhat_method
       )
       out <- cbind(base, data.frame(
         mu_hat = paste(theta_hat$mu_ilr, collapse = ";"),
-        sigma_hat = sigma_hat,
-        score_mean_norm = sqrt(sum(colMeans(score)^2)),
         ks_statistic = fit$inference$ks$observed,
         cvm_statistic = fit$inference$cvm$observed,
         ks_pvalue = fit$inference$ks$p_value,
@@ -354,12 +338,12 @@ run_logistic_gaussian_dirichlet15_mu_only <- function(
       base$status <- "error"
       base$error_message <- conditionMessage(e)
       cbind(base, data.frame(
-        mu_hat = NA_character_, sigma_hat = NA_real_, score_mean_norm = NA_real_,
+        mu_hat = NA_character_,
         ks_statistic = NA_real_, cvm_statistic = NA_real_,
         ks_pvalue = NA_real_, cvm_pvalue = NA_real_,
         ks_reject = NA, cvm_reject = NA,
         effective_bootstrap_method = NA_character_, fallback_to_reestimated = NA,
-        derivative_method = NA_character_, derivative_mc_size = NA_integer_,
+        derivative_mc_size = NA_integer_,
         vhat_method = NA_character_, elapsed_seconds = proc.time()[["elapsed"]] - began,
         stringsAsFactors = FALSE
       ))
@@ -416,13 +400,7 @@ if (sys.nframe() == 0L) {
     n_values = parse_csv(cli$n, c(50L, 100L, 200L, 400L), integer = TRUE),
     beta_values = parse_csv(cli$beta, c(0, 0.25, 0.5, 1)),
     scenarios = parse_character_csv(cli$scenario, c("dirichlet15")),
-    nu = as.numeric(cli$nu %||% 4),
-    t_standardized = parse_bool(cli$t_standardized, TRUE),
-    dirichlet_concentration_multiplier = as.numeric(
-      cli$dirichlet_concentration_multiplier %||% 1
-    ),
     derivative_mc_size = as.integer(cli$derivative_mc_size %||% 10000L),
-    cvm_block_size = as.integer(cli$cvm_block_size %||% 50L),
     cores = as.integer(cli$cores %||% 4L),
     checkpoint_results = as.integer(cli$checkpoint_results %||% 100L),
     base_seed = as.integer(cli$seed %||% 20260826L),
